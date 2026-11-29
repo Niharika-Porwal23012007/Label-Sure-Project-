@@ -1,0 +1,1 @@
+"""LabelSure FastAPI backend package."""
