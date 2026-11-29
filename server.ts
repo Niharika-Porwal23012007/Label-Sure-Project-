@@ -1080,17 +1080,29 @@ async function startServer() {
     });
   }
 
-  const httpServer = app.listen(PORT, HOST, () => {
-    console.log(`LabelSure server listening on http://${HOST}:${PORT}`);
-  });
-  // Keep sockets open longer than Nginx default keepalive & allow multi-side OCR requests cleanly
-  httpServer.keepAliveTimeout = 65_000;
-  httpServer.headersTimeout = 66_000;
-  httpServer.requestTimeout = 180_000;
-  httpServer.on('error', (err) => {
-    console.error(`HTTP server listen error on ${HOST}:${PORT}:`, err);
-    process.exit(1);
-  });
+  const tryListen = (port: number) => {
+    const httpServer = app.listen(port, HOST, () => {
+      console.log(`\n======================================================`);
+      console.log(`🚀 LabelSure server listening on http://localhost:${port}`);
+      console.log(`   Network address: http://${HOST}:${port}`);
+      console.log(`======================================================\n`);
+    });
+    // Keep sockets open longer than Nginx default keepalive & allow multi-side OCR requests cleanly
+    httpServer.keepAliveTimeout = 65_000;
+    httpServer.headersTimeout = 66_000;
+    httpServer.requestTimeout = 180_000;
+    httpServer.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EADDRINUSE' && !isProd && port < PORT + 10) {
+        console.warn(`⚠️ Port ${port} is already in use. Automatically trying port ${port + 1}...`);
+        tryListen(port + 1);
+      } else {
+        console.error(`HTTP server listen error on ${HOST}:${port}:`, err);
+        process.exit(1);
+      }
+    });
+  };
+
+  tryListen(PORT);
 }
 
 startServer().catch((err) => {
