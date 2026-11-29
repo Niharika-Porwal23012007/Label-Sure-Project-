@@ -67,7 +67,7 @@ function getAiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || !apiKey.trim() || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(
-      'GEMINI_API_KEY is not configured. Configure a valid Gemini API key in Settings > Secrets.'
+      'GEMINI_API_KEY is not configured. Configure a valid Gemini API key in Settings > Secrets or in .env.'
     );
   }
   return new GoogleGenAI({
@@ -78,6 +78,572 @@ function getAiClient(): GoogleGenAI {
       },
     },
   });
+}
+
+function hasValidApiKey(): boolean {
+  const apiKey = process.env.GEMINI_API_KEY;
+  return Boolean(apiKey && apiKey.trim() && apiKey !== 'MY_GEMINI_API_KEY');
+}
+
+interface SimulatedFieldDef {
+  fieldKey: DeclarationFieldKey;
+  rawValue: string;
+  normalizedValue?: string;
+  language?: string;
+  confidence?: number;
+  extractionStatus?: 'present' | 'missing' | 'ambiguous' | 'low_confidence';
+  sourceSide?: PackageSideLabel;
+  boundingBox?: BoundingBox | null;
+  notes?: string | null;
+}
+
+function buildSimulatedExtraction(
+  images: Array<{ imageId: string; side: PackageSideLabel }>,
+  fieldsDef: SimulatedFieldDef[],
+  detectedLanguages = ['en'],
+  overallConfidence = 0.95,
+  ocrQr: string | null = null
+): MultiSideExtractionResult {
+  const perImageOcr = images.map((img) => ({
+    imageId: img.imageId,
+    rawOcrText: fieldsDef
+      .filter((f) => !f.sourceSide || f.sourceSide === img.side)
+      .map((f) => f.rawValue)
+      .join(' | '),
+    detectedLanguages,
+    overallImageConfidence: overallConfidence,
+    ocrDetectedQrText: ocrQr,
+  }));
+
+  const candidatesByField = new Map<DeclarationFieldKey, ExtractedField[]>();
+
+  for (const f of fieldsDef) {
+    const key = f.fieldKey;
+    if (!VALID_FIELD_KEYS.has(key)) continue;
+
+    const matchedImg = images.find((i) => i.side === (f.sourceSide || 'front')) || images[0];
+    const candidate: ExtractedField = {
+      fieldId: `${matchedImg.imageId}-${key}`,
+      fieldKey: key,
+      label: FIELD_LABELS[key],
+      rawValue: f.rawValue,
+      normalizedValue: f.normalizedValue ?? f.rawValue,
+      language: f.language || 'en',
+      confidence: validateConfidence(f.confidence ?? 0.94),
+      extractionStatus: f.extractionStatus ?? 'present',
+      sourceImageId: matchedImg.imageId,
+      sourceSide: matchedImg.side,
+      boundingBox: clampBox(f.boundingBox ?? null),
+      notes: f.notes ?? null,
+    };
+
+    const existing = candidatesByField.get(key) ?? [];
+    existing.push(candidate);
+    candidatesByField.set(key, existing);
+  }
+
+  const mergedFields: ExtractedField[] = [];
+  for (const key of VALID_FIELD_KEYS) {
+    const list = candidatesByField.get(key);
+    if (!list || list.length === 0) {
+      mergedFields.push({
+        fieldId: `MISSING-${key}`,
+        fieldKey: key,
+        label: FIELD_LABELS[key],
+        rawValue: null,
+        normalizedValue: null,
+        language: 'unknown',
+        confidence: 0,
+        extractionStatus: 'missing',
+        sourceImageId: null,
+        sourceSide: null,
+        boundingBox: null,
+        notes: 'Not detected across submitted package sides.',
+      });
+      continue;
+    }
+    list.sort((a, b) => b.confidence - a.confidence);
+    mergedFields.push(list[0]);
+  }
+
+  return { perImageOcr, mergedFields };
+}
+
+function extractSampleFixtureFallback(
+  images: Array<{ imageId: string; side: PackageSideLabel }>,
+  context: ProductContext
+): MultiSideExtractionResult | null {
+  const hint = (context.productNameHint || '').toLowerCase();
+  const qrInput = (context.digitalQrInput || '').toLowerCase();
+
+  // 1. Classic Salted Potato Chips (chips-fail)
+  if (hint.includes('chips') || hint.includes('potato') || qrInput.includes('a12345')) {
+    return buildSimulatedExtraction(
+      images,
+      [
+        {
+          fieldKey: 'product_name',
+          rawValue: 'POTATO CHIPS CLASSIC SALTED',
+          sourceSide: 'front',
+          confidence: 0.97,
+          boundingBox: [140, 165, 230, 600],
+        },
+        {
+          fieldKey: 'net_quantity',
+          rawValue: 'NET WEIGHT: 120 g',
+          sourceSide: 'front',
+          confidence: 0.96,
+          boundingBox: [480, 165, 520, 450],
+        },
+        {
+          fieldKey: 'veg_nonveg_mark',
+          rawValue: 'green_dot',
+          sourceSide: 'front',
+          confidence: 0.99,
+          boundingBox: [85, 610, 120, 645],
+        },
+        {
+          fieldKey: 'mrp',
+          rawValue: 'MRP: ₹ 40.00 (INCL. OF ALL TAXES)',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [110, 75, 140, 520],
+        },
+        {
+          fieldKey: 'unit_sale_price',
+          rawValue: 'USP: ₹ 0.33 per g',
+          sourceSide: 'back',
+          confidence: 0.94,
+          boundingBox: [150, 75, 180, 320],
+        },
+        {
+          fieldKey: 'date_mfd',
+          rawValue: 'MFD: 01/05/2025',
+          sourceSide: 'back',
+          confidence: 0.93,
+          boundingBox: [205, 75, 235, 280],
+        },
+        {
+          fieldKey: 'date_expiry',
+          rawValue: 'USE BY: 31/10/2025',
+          sourceSide: 'back',
+          confidence: 0.93,
+          boundingBox: [205, 320, 235, 540],
+        },
+        {
+          fieldKey: 'batch_number',
+          rawValue: 'BATCH NO.: A12345',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [245, 75, 275, 300],
+        },
+        {
+          fieldKey: 'manufacturer_details',
+          rawValue: 'ABC Foods Pvt. Ltd., 123 Industrial Area, Indore - 452001, MP, India',
+          sourceSide: 'back',
+          confidence: 0.94,
+          boundingBox: [320, 75, 365, 820],
+        },
+        {
+          fieldKey: 'consumer_care',
+          rawValue: 'CONSUMER CARE: Write to Indore Office',
+          sourceSide: 'back',
+          confidence: 0.91,
+          boundingBox: [380, 75, 410, 500],
+          notes: 'Missing statutory consumer care email address and telephone helpline number.',
+        },
+        {
+          fieldKey: 'ingredients',
+          rawValue: 'Potatoes, Edible Vegetable Oil, Iodised Salt. Contains Added Flavour (Nature Identical). LIC. NO. 1001402202711 (FSSAI)',
+          sourceSide: 'back',
+          confidence: 0.92,
+          boundingBox: [440, 75, 580, 600],
+          notes: 'Contains misplaced FSSAI license number embedded inside ingredients declaration block.',
+        },
+        {
+          fieldKey: 'fssai_license',
+          rawValue: 'LIC. NO. 1001402202711 (FSSAI)',
+          sourceSide: 'back',
+          confidence: 0.88,
+          boundingBox: [535, 95, 570, 450],
+          notes: 'Detected inside Ingredients declaration instead of dedicated FSSAI display field.',
+        },
+      ],
+      ['en'],
+      0.95,
+      JSON.stringify({ mrp: '45.00', net_quantity: '120g', batch_number: 'A12345', fssai: '1001402202711' })
+    );
+  }
+
+  // 2. Spiced Masala Chai Premix (chai-pass)
+  if (hint.includes('chai') || hint.includes('tea') || qrInput.includes('mc-2025-88')) {
+    return buildSimulatedExtraction(
+      images,
+      [
+        {
+          fieldKey: 'product_name',
+          rawValue: 'MASALA CHAI PREMIX (मसाला चाय प्रीमिक्स)',
+          sourceSide: 'front',
+          language: 'hi',
+          confidence: 0.98,
+          boundingBox: [140, 165, 225, 600],
+        },
+        {
+          fieldKey: 'net_quantity',
+          rawValue: 'Net Quantity: 250 g (शुद्ध भार: 250 ग्राम)',
+          sourceSide: 'front',
+          language: 'hi',
+          confidence: 0.97,
+          boundingBox: [475, 165, 510, 550],
+        },
+        {
+          fieldKey: 'veg_nonveg_mark',
+          rawValue: 'green_dot',
+          sourceSide: 'front',
+          confidence: 0.99,
+          boundingBox: [85, 610, 120, 645],
+        },
+        {
+          fieldKey: 'mrp',
+          rawValue: 'MRP: ₹ 180.00 (Inclusive of all taxes) | सभी करों सहित',
+          sourceSide: 'back',
+          language: 'hi',
+          confidence: 0.98,
+          boundingBox: [105, 75, 135, 600],
+        },
+        {
+          fieldKey: 'unit_sale_price',
+          rawValue: 'USP: ₹ 0.72 per g',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [140, 75, 170, 300],
+        },
+        {
+          fieldKey: 'date_mfd',
+          rawValue: 'DATE OF PKG / MFD: 15/06/2025',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [190, 75, 220, 350],
+        },
+        {
+          fieldKey: 'date_expiry',
+          rawValue: 'BEST BEFORE / USE BY: 14/12/2026',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [190, 440, 220, 750],
+        },
+        {
+          fieldKey: 'batch_number',
+          rawValue: 'BATCH NO.: MC-2025-88',
+          sourceSide: 'back',
+          confidence: 0.97,
+          boundingBox: [230, 75, 260, 320],
+        },
+        {
+          fieldKey: 'manufacturer_details',
+          rawValue: 'Sahyadri Tea Craft Pvt. Ltd., Plot 45, Hadapsar Industrial Estate, Pune - 411013',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [285, 75, 340, 800],
+        },
+        {
+          fieldKey: 'consumer_care',
+          rawValue: 'CONSUMER CARE: 1800-111-2222 | Email: care@sahyadritea.in',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [350, 75, 380, 600],
+        },
+        {
+          fieldKey: 'ingredients',
+          rawValue: 'Sugar, Milk Solids, Assam Tea Extract (12%), Cardamom, Ginger.',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [415, 75, 480, 600],
+        },
+        {
+          fieldKey: 'fssai_license',
+          rawValue: 'FSSAI Lic. No. 10014022027110',
+          sourceSide: 'back',
+          confidence: 0.97,
+          boundingBox: [535, 75, 575, 400],
+        },
+      ],
+      ['en', 'hi'],
+      0.97,
+      JSON.stringify({ mrp: '180.00', net_quantity: '250g', batch_number: 'MC-2025-88', fssai: '10014022027110' })
+    );
+  }
+
+  // 3. Wild Forest Honey (honey-unverified)
+  if (hint.includes('honey') || hint.includes('forest')) {
+    return buildSimulatedExtraction(
+      images,
+      [
+        {
+          fieldKey: 'product_name',
+          rawValue: 'WILD FOREST HONEY',
+          confidence: 0.91,
+          boundingBox: [100, 140, 140, 500],
+        },
+        {
+          fieldKey: 'date_mfd',
+          rawValue: 'PKD DATE: 04/05/2026',
+          confidence: 0.88,
+          boundingBox: [165, 140, 195, 350],
+        },
+        {
+          fieldKey: 'batch_number',
+          rawValue: 'BATCH: H-09',
+          confidence: 0.89,
+          boundingBox: [200, 140, 230, 280],
+        },
+        {
+          fieldKey: 'mrp',
+          rawValue: 'MRP Rs 295.00 Incl taxes',
+          confidence: 0.55,
+          extractionStatus: 'low_confidence',
+          boundingBox: [270, 140, 310, 480],
+          notes: 'Severe glare streak across pricing block; inclusive phrase and decimals obscured.',
+        },
+        {
+          fieldKey: 'net_quantity',
+          rawValue: 'Net Wt 500g',
+          confidence: 0.58,
+          extractionStatus: 'low_confidence',
+          boundingBox: [270, 450, 310, 600],
+          notes: 'Reflected light causes partial character occlusion.',
+        },
+        {
+          fieldKey: 'ingredients',
+          rawValue: 'Ingredients: 100% Pure Honey',
+          confidence: 0.89,
+          boundingBox: [345, 140, 375, 450],
+        },
+        {
+          fieldKey: 'fssai_license',
+          rawValue: 'FSSAI Lic. No. 11223344556677',
+          confidence: 0.9,
+          boundingBox: [385, 140, 415, 450],
+        },
+      ],
+      ['en'],
+      0.65
+    );
+  }
+
+  // 4. Ferrero Rocher (Imported Commodity sample)
+  if (hint.includes('ferrero') || hint.includes('rocher') || context.origin === 'imported') {
+    return buildSimulatedExtraction(
+      images,
+      [
+        {
+          fieldKey: 'product_name',
+          rawValue: 'Ferrero Rocher Hazelnut Chocolates',
+          sourceSide: 'front',
+          confidence: 0.97,
+          boundingBox: [120, 100, 200, 550],
+        },
+        {
+          fieldKey: 'net_quantity',
+          rawValue: 'Net Quantity: 200 g (16 Pieces)',
+          sourceSide: 'front',
+          confidence: 0.96,
+          boundingBox: [450, 100, 490, 420],
+        },
+        {
+          fieldKey: 'veg_nonveg_mark',
+          rawValue: 'green_dot',
+          sourceSide: 'front',
+          confidence: 0.99,
+          boundingBox: [80, 520, 115, 555],
+        },
+        {
+          fieldKey: 'mrp',
+          rawValue: 'MRP: ₹ 595.00 (Inclusive of all taxes)',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [110, 75, 140, 520],
+        },
+        {
+          fieldKey: 'unit_sale_price',
+          rawValue: 'USP: ₹ 2.97 per g',
+          sourceSide: 'back',
+          confidence: 0.94,
+          boundingBox: [150, 75, 180, 320],
+        },
+        {
+          fieldKey: 'country_of_origin',
+          rawValue: 'Country of Origin: Italy',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [190, 75, 220, 380],
+        },
+        {
+          fieldKey: 'importer_details',
+          rawValue: 'Imported & Marketed by: Ferrero India Pvt Ltd, Tower 3, World Trade Center, Pune - 411014, Maharashtra',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [230, 75, 280, 780],
+        },
+        {
+          fieldKey: 'manufacturer_details',
+          rawValue: 'Manufactured by: Ferrero Industriale Italia S.r.l., Piazzale Pietro Ferrero 1, 12051 Alba, Italy',
+          sourceSide: 'back',
+          confidence: 0.94,
+          boundingBox: [290, 75, 335, 760],
+        },
+        {
+          fieldKey: 'date_mfd',
+          rawValue: 'MFD: 10/2025',
+          sourceSide: 'back',
+          confidence: 0.93,
+          boundingBox: [345, 75, 375, 250],
+        },
+        {
+          fieldKey: 'date_expiry',
+          rawValue: 'EXP: 10/2026',
+          sourceSide: 'back',
+          confidence: 0.93,
+          boundingBox: [345, 280, 375, 450],
+        },
+        {
+          fieldKey: 'batch_number',
+          rawValue: 'BATCH: L34591',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [385, 75, 415, 270],
+        },
+        {
+          fieldKey: 'consumer_care',
+          rawValue: 'Consumer Helpline: 1800-209-1200 | customercare.india@ferrero.com',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [425, 75, 455, 650],
+        },
+        {
+          fieldKey: 'fssai_license',
+          rawValue: 'FSSAI Central Lic. No. 10012022000277',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [465, 75, 500, 500],
+        },
+        {
+          fieldKey: 'ingredients',
+          rawValue: 'Milk Chocolate (30%), Hazelnuts (28.5%), Sugar, Palm Oil, Wheat Flour, Whey Powder, Emulsifier (Soy Lecithin).',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [510, 75, 570, 750],
+        },
+      ],
+      ['en'],
+      0.96,
+      JSON.stringify({
+        barcode: '7622210287412',
+        product_name: 'Ferrero Rocher Hazelnut Chocolates',
+        mrp: '595.00',
+        origin: 'Italy',
+        importer: 'Ferrero India Pvt Ltd, Pune',
+      })
+    );
+  }
+
+  // 5. Generic Maggi / Noodles
+  if (hint.includes('maggi') || hint.includes('noodle')) {
+    return buildSimulatedExtraction(
+      images,
+      [
+        {
+          fieldKey: 'product_name',
+          rawValue: 'Maggi 2-Minute Masala Instant Noodles',
+          sourceSide: 'front',
+          confidence: 0.98,
+          boundingBox: [130, 150, 220, 620],
+        },
+        {
+          fieldKey: 'net_quantity',
+          rawValue: 'Net Weight: 70 g',
+          sourceSide: 'front',
+          confidence: 0.97,
+          boundingBox: [470, 150, 510, 400],
+        },
+        {
+          fieldKey: 'veg_nonveg_mark',
+          rawValue: 'green_dot',
+          sourceSide: 'front',
+          confidence: 0.99,
+          boundingBox: [80, 580, 115, 615],
+        },
+        {
+          fieldKey: 'mrp',
+          rawValue: 'MRP ₹ 14.00 (INCL. OF ALL TAXES)',
+          sourceSide: 'back',
+          confidence: 0.97,
+          boundingBox: [100, 75, 130, 500],
+        },
+        {
+          fieldKey: 'unit_sale_price',
+          rawValue: 'USP ₹ 0.20 per g',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [135, 75, 165, 300],
+        },
+        {
+          fieldKey: 'date_mfd',
+          rawValue: 'DATE OF PKG: 12/2025',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [175, 75, 205, 310],
+        },
+        {
+          fieldKey: 'batch_number',
+          rawValue: 'LOT NO: N5320',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [215, 75, 245, 270],
+        },
+        {
+          fieldKey: 'manufacturer_details',
+          rawValue: 'Nestle India Limited, 100/101, World Trade Centre, Barakhamba Lane, New Delhi - 110001',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [260, 75, 310, 780],
+        },
+        {
+          fieldKey: 'consumer_care',
+          rawValue: 'Nestle Consumer Care: 1800-103-1947 | wecare@in.nestle.com',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [320, 75, 350, 600],
+        },
+        {
+          fieldKey: 'fssai_license',
+          rawValue: 'FSSAI Lic. No. 10012011000168',
+          sourceSide: 'back',
+          confidence: 0.97,
+          boundingBox: [360, 75, 395, 420],
+        },
+        {
+          fieldKey: 'ingredients',
+          rawValue: 'Refined wheat flour (Maida), Palm oil, Iodised salt, Wheat gluten, Mixed spices (23.6%).',
+          sourceSide: 'back',
+          confidence: 0.95,
+          boundingBox: [405, 75, 470, 720],
+        },
+      ],
+      ['en'],
+      0.97,
+      JSON.stringify({
+        barcode: '8901058852233',
+        product_name: 'Maggi 2-Minute Masala Instant Noodles',
+        brand: 'Nestle Maggi',
+        net_quantity: '70 g',
+        mrp: '14.00',
+        fssai: '10012011000168',
+      })
+    );
+  }
+
+  return null;
 }
 
 function clampBox(rawBox: number[] | null | undefined): BoundingBox | null {
@@ -97,6 +663,16 @@ export async function extractPackageImagesWithGemini(
   }>,
   context: ProductContext
 ): Promise<MultiSideExtractionResult> {
+  if (!hasValidApiKey()) {
+    const fallback = extractSampleFixtureFallback(images, context);
+    if (fallback) {
+      return fallback;
+    }
+    throw new Error(
+      'GEMINI_API_KEY is not configured. Configure a valid Gemini API key in Settings > Secrets or in .env to screen custom package images. (Tip: You can test built-in sample fixtures like Classic Salted Potato Chips or Spiced Masala Chai Premix even without an API key!)'
+    );
+  }
+
   const ai = getAiClient();
 
   const perImageOcr: MultiSideExtractionResult['perImageOcr'] = [];

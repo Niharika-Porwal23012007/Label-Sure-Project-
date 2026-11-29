@@ -723,6 +723,128 @@ async def publish_rule_version(request: Request, db: Session = Depends(get_db)) 
     return list_rule_versions(db)
 
 
+DATASET_FILE = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", ".data", "openfoodfacts-india.json")
+)
+
+
+def load_dataset_catalog() -> list[dict[str, Any]]:
+    if not os.path.isfile(DATASET_FILE):
+        return []
+    try:
+        with open(DATASET_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def compute_dataset_summary(products: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "totalProducts": len(products),
+        "sourceDataset": "openfoodfacts/product-database (India Subset)",
+        "sourceUrl": "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/main/food.parquet?download=true",
+        "foodCount": sum(1 for p in products if p.get("sourceSplit") == "food.parquet"),
+        "beautyCount": sum(1 for p in products if p.get("sourceSplit") == "beauty.parquet"),
+        "domesticCount": sum(1 for p in products if p.get("origin") == "domestic"),
+        "importedCount": sum(1 for p in products if p.get("origin") == "imported"),
+    }
+
+
+@app.get("/api/dataset/summary")
+def get_dataset_summary() -> dict[str, Any]:
+    catalog = load_dataset_catalog()
+    return compute_dataset_summary(catalog)
+
+
+@app.get("/api/dataset/products")
+def list_dataset_products(
+    q: str = "",
+    category: str = "all",
+    origin: str = "all",
+    limit: int = 24,
+    offset: int = 0,
+) -> dict[str, Any]:
+    catalog = load_dataset_catalog()
+    query_str = q.strip().lower()
+
+    filtered = []
+    for p in catalog:
+        if category and category != "all" and p.get("category") != category:
+            continue
+        if origin and origin != "all" and p.get("origin") != origin:
+            continue
+        if query_str:
+            p_name = str(p.get("productName", "")).lower()
+            p_brand = str(p.get("brands", "")).lower()
+            p_code = str(p.get("code", "")).lower()
+            p_cats = str(p.get("categoriesText", "")).lower()
+            if (
+                query_str not in p_name
+                and query_str not in p_brand
+                and query_str not in p_code
+                and query_str not in p_cats
+            ):
+                continue
+        filtered.append(p)
+
+    safe_offset = max(0, offset)
+    safe_limit = min(100, max(1, limit))
+    sliced = filtered[safe_offset : safe_offset + safe_limit]
+
+    return {
+        "products": sliced,
+        "total": len(filtered),
+        "summary": compute_dataset_summary(catalog),
+    }
+
+
+@app.get("/api/dataset/products/{code}")
+def get_dataset_product_by_code(code: str) -> dict[str, Any]:
+    catalog = load_dataset_catalog()
+    clean_code = code.strip()
+    target = next((p for p in catalog if str(p.get("code", "")).strip() == clean_code), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Product barcode not found in dataset.")
+    return {"product": target}
+
+
+@app.get("/api/dataset/image-proxy")
+def proxy_dataset_image(url: str) -> Response:
+    from urllib.parse import urlparse
+    import urllib.request
+    import re
+
+    clean_url = url.strip()
+    try:
+        parsed = urlparse(clean_url)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Malformed image URL.")
+
+    if parsed.scheme != "https":
+        raise HTTPException(status_code=400, detail="Only HTTPS image URLs are allowed.")
+    if parsed.hostname != "images.openfoodfacts.org" or parsed.port or parsed.username:
+        raise HTTPException(status_code=400, detail="Image host is outside Open Food Facts allowlist.")
+    if ".." in parsed.path or not re.match(r"^/images/products/[0-9/]+/[a-zA-Z0-9_.-]+\.(?:jpg|jpeg|png|webp)$", parsed.path):
+        raise HTTPException(status_code=400, detail="Image path does not match Open Food Facts imagery format.")
+
+    req = urllib.request.Request(
+        clean_url,
+        headers={"User-Agent": "LabelSure/1.0 (compliance-inspection)"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as upstream:
+            content_type = upstream.headers.get("Content-Type", "image/jpeg")
+            data = upstream.read()
+            return Response(
+                content=data,
+                media_type=content_type,
+                headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+            )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to retrieve image: {exc}")
+
+
 # Serve compiled React frontend if bundled into ./static inside Docker image
 STATIC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "static"))
 if os.path.isdir(STATIC_DIR):
