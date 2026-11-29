@@ -914,6 +914,11 @@ async function startServer() {
   });
 
   // Real Open Food Facts Indian Packaged Products Dataset routes
+  app.get('/api/dataset/summary', (_req, res) => {
+    const catalog = loadDatasetCatalog();
+    res.json(getDatasetSummary(catalog));
+  });
+
   app.get('/api/dataset/products', (req, res) => {
     const catalog = loadDatasetCatalog();
     const q = typeof req.query.q === 'string' ? req.query.q : '';
