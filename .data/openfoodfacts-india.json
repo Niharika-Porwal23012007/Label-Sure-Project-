@@ -1,331 +1,1102 @@
 [
   {
-    "code": "8901058852233",
-    "productName": "Maggi 2-Minute Masala Instant Noodles",
-    "brands": "Nestle Maggi",
-    "quantity": "70 g",
-    "category": "packaged_food",
-    "origin": "domestic",
-    "manufacturingPlaces": "Plot No. 2, Industrial Area, Tahliwal, Una, HP - 174301",
-    "origins": "India",
-    "categoriesText": "Instant Masala Noodles",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
-    "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901058852233\",\"product_name\":\"Maggi 2-Minute Masala Instant Noodles\",\"brand\":\"Nestle Maggi\",\"net_quantity\":\"70 g\",\"origin\":\"India\",\"manufacturer\":\"Plot No. 2, Industrial Area, Tahliwal, Una, HP - 174301\"}",
-    "images": [
-      {
-        "side": "front",
-        "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/front_en.full.jpg"
-      },
-      {
-        "side": "back",
-        "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/ingredients_en.full.jpg"
-      }
-    ]
-  },
-  {
-    "code": "8901719114251",
-    "productName": "Parle-G Original Glucose Biscuits",
+    "code": "8901719134845",
+    "productName": "Parle-G Biscuit",
     "brands": "Parle",
-    "quantity": "250 g",
+    "quantity": "45gm",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "V.S. Khandekar Marg, Vile Parle East, Mumbai - 400057",
-    "origins": "India",
-    "categoriesText": "Glucose Biscuits",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
+    "manufacturingPlaces": "India",
+    "origins": null,
+    "categoriesText": "Dry biscuits",
+    "ingredientsText": "REFINED WHEAT FLOUR (MAIDA) 68%, SUGAR, REFINED PALM OIL, INVERT SUGAR SYRUP (SUGAR, CITRIC ACID), IODISED SALT, RAISING AGENTS [INS 503(ii), 500(ii)], MILK SOLIDS, FLOUR TREATMENT AGENTS [INS 1101(ii)] AND EMULSIFIER OF VEGETABLE ORIGIN [INS 472e]\r\nCONTAINS ADDED FLAVOURS (ARTIFICIAL FLAVOURING SUBSTANCE - VANILLA)mm",
+    "labelsTags": [],
+    "scansCount": 41,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901719114251\",\"product_name\":\"Parle-G Original Glucose Biscuits\",\"brand\":\"Parle\",\"net_quantity\":\"250 g\",\"origin\":\"India\",\"manufacturer\":\"V.S. Khandekar Marg, Vile Parle East, Mumbai - 400057\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901719134845\",\"product_name\":\"Parle-G Biscuit\",\"brand\":\"Parle\",\"net_quantity\":\"45gm\",\"origin\":\"India\",\"manufacturer\":\"India\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/front_en.11.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/front_en.11.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/ingredients_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/ingredients_en.13.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/ingredients_en.13.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/packaging_en.17.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/packaging_en.17.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/nutrition_en.15.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4845/nutrition_en.15.full.jpg"
       }
     ]
   },
   {
-    "code": "8901262010014",
-    "productName": "Amul Pasteurised Butter",
-    "brands": "Amul",
-    "quantity": "100 g",
+    "code": "8901491101837",
+    "productName": "Lays Classics Salted 20rs",
+    "brands": "Lay's",
+    "quantity": "50g",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Kaira District Co-operative Milk Producers Union Ltd, Anand, Gujarat",
-    "origins": "India",
-    "categoriesText": "Salted Table Butter",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Potato crisps",
+    "ingredientsText": "Potato, Edible Vegetable Oil\n\n(Palmolein Oil), &quot;Seasoning (Maltodextrin, lodised Salt, &quot;Spices & Condiments, Sugar, Flavour (Natural and Nature Identical Flavouring Substances), Anticaking Agent (551), Flavour Enhancers (627, 631), Edible Vegetable Oil (Palm)).\n\n&quot;As flavouring agent. &quot;Contains Onion & Garlic",
+    "labelsTags": [],
+    "scansCount": 24,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901262010014\",\"product_name\":\"Amul Pasteurised Butter\",\"brand\":\"Amul\",\"net_quantity\":\"100 g\",\"origin\":\"India\",\"manufacturer\":\"Kaira District Co-operative Milk Producers Union Ltd, Anand, Gujarat\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901491101837\",\"product_name\":\"Lays Classics Salted 20rs\",\"brand\":\"Lay's\",\"net_quantity\":\"50g\",\"origin\":\"India\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1837/front_en.26.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1837/front_en.26.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/ingredients_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1837/ingredients_en.7.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1837/ingredients_en.7.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1837/nutrition_en.16.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1837/nutrition_en.16.full.jpg"
       }
     ]
   },
   {
-    "code": "8901030382345",
-    "productName": "Tata Salt Vacuum Evaporated Iodised Salt",
-    "brands": "Tata Salt",
-    "quantity": "1 kg",
+    "code": "8901491101844",
+    "productName": "Lay's Potato Chips",
+    "brands": "Lay's",
+    "quantity": "50 g",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Tata Chemicals Limited, Mithapur, Gujarat",
+    "manufacturingPlaces": "India",
     "origins": "India",
-    "categoriesText": "Iodised Table Salt",
-    "ingredientsText": null,
+    "categoriesText": "Flavoured potato crisps",
+    "ingredientsText": "potato, edible vegetable oil (sunflower oil, corn oil, and/or canola oil), spices and condiments (onion powder, chilli powder, dry mango powder, coriander powder, ginger powder, garlic powder, black pepper powder, turmeric powder, cumin powder, salt, black salt, sugar, tomato powder, citric acid, tartaric acid, natural flavors (e160b)",
     "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
+      "en:vegetarian",
+      "en:green-dot-india",
+      "en:Proprietary Food\n\n"
     ],
-    "scansCount": 150,
+    "scansCount": 36,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901030382345\",\"product_name\":\"Tata Salt Vacuum Evaporated Iodised Salt\",\"brand\":\"Tata Salt\",\"net_quantity\":\"1 kg\",\"origin\":\"India\",\"manufacturer\":\"Tata Chemicals Limited, Mithapur, Gujarat\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901491101844\",\"product_name\":\"Lay's Potato Chips\",\"brand\":\"Lay's\",\"net_quantity\":\"50 g\",\"origin\":\"India\",\"manufacturer\":\"India\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1844/front_en.32.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1844/front_en.32.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/ingredients_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1844/ingredients_en.22.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1844/ingredients_en.22.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1844/nutrition_en.53.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/149/110/1844/nutrition_en.53.full.jpg"
       }
     ]
   },
   {
-    "code": "8901725181223",
-    "productName": "Real Fruit Power Alphonso Mango Nectar",
-    "brands": "Dabur Real",
-    "quantity": "1 L",
+    "code": "8901764012273",
+    "productName": "Coca Cola Coke Brand 750ml",
+    "brands": "Coca-Cola",
+    "quantity": "5",
     "category": "beverages",
     "origin": "domestic",
-    "manufacturingPlaces": "Dabur India Ltd, IIE Pantnagar, US Nagar, Uttarakhand",
-    "origins": "India",
-    "categoriesText": "Alphonso Mango Nectar",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Colas, Sweetened beverages",
+    "ingredientsText": "Carbonated water, sugar, acidity regulator (338), caffeine. Contains permitted natural colour (150d) and added flavours (natural flavouring substances).",
+    "labelsTags": [],
+    "scansCount": 17,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901725181223\",\"product_name\":\"Real Fruit Power Alphonso Mango Nectar\",\"brand\":\"Dabur Real\",\"net_quantity\":\"1 L\",\"origin\":\"India\",\"manufacturer\":\"Dabur India Ltd, IIE Pantnagar, US Nagar, Uttarakhand\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901764012273\",\"product_name\":\"Coca Cola Coke Brand 750ml\",\"brand\":\"Coca-Cola\",\"net_quantity\":\"5\",\"origin\":\"India\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/176/401/2273/front_en.64.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/176/401/2273/front_en.64.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/ingredients_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/176/401/2273/ingredients_en.15.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/176/401/2273/ingredients_en.15.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/176/401/2273/nutrition_en.25.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/176/401/2273/nutrition_en.25.full.jpg"
       }
     ]
   },
   {
-    "code": "8901030704987",
-    "productName": "Red Label Natural Care Spiced Tea",
-    "brands": "Brooke Bond Red Label",
-    "quantity": "500 g",
+    "code": "8901719134852",
+    "productName": "Parle-G",
+    "brands": "Parle",
+    "quantity": "90g",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Hindustan Unilever Ltd, UPSIDC, Salempur, UP",
-    "origins": "India",
-    "categoriesText": "Spiced Masala Chai",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Plain biscuit",
+    "ingredientsText": "REFINED WHEAT FLOUR (MAIDA) (70%), SUGAR, REFINED PALM OIL, INVERT SUGAR SYRUP# [SUGAR, CITRIC ACID], IODISED SALT, RAISING AGENTS [503(ii), 500(ii)], MILK SOLIDS, ARTIFICIAL (VANILLA) FLAVOURING SUBSTANCES, EMULSIFIER OF VEGETABLE ORIGIN [472e] AND FLOUR TREATMENT AGENT [1101(ii)]. #(D-GLUCOSE, LEVULOSE). CONTAINS: WHEAT, MILK",
+    "labelsTags": [],
+    "scansCount": 41,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901030704987\",\"product_name\":\"Red Label Natural Care Spiced Tea\",\"brand\":\"Brooke Bond Red Label\",\"net_quantity\":\"500 g\",\"origin\":\"India\",\"manufacturer\":\"Hindustan Unilever Ltd, UPSIDC, Salempur, UP\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901719134852\",\"product_name\":\"Parle-G\",\"brand\":\"Parle\",\"net_quantity\":\"90g\",\"origin\":\"India\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/front_en.25.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/front_en.25.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/ingredients_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/ingredients_en.27.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/ingredients_en.27.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/packaging_en.32.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/packaging_en.32.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/nutrition_en.30.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/913/4852/nutrition_en.30.full.jpg"
       }
     ]
   },
   {
-    "code": "8901030012349",
-    "productName": "Dove Deep Moisture Nourishing Body Wash",
-    "brands": "Dove",
-    "quantity": "190 ml",
+    "code": "8901063139329",
+    "productName": "bourbon",
+    "brands": "Britannia",
+    "quantity": "50g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Biscuits",
+    "ingredientsText": "Flavoured\nSandwich BiscuitsINGREDIENTS: REFINED WHEAT FLOUR (MAIDAL SUGAR (331 Nutr\nREFINED PALM OIL, EDIBLE MAIZE STARCH, COCOA SOLIDS (2:7% Per 1\nMILK SOLIDS, RAISING AGENTS (500i)& 503(0)1, EMULSIRERS r\n(471& 322(0)) AND IODISED SALT,\nCONTAINS PERMITTED HATURAL (150a&150d)&SYNTHETIC\n(122,110, 133&102) FOOD COLOURS AND ADDED FLAVOURS\n(NATURE IDENTICAL&ARTIFICIAL (VANILLA, CHOCOLATE MILK\nMILKY COCOA) FLAVOURING SUBSTANCES\n(Numbers in brackets as per International Numbering System\nCONTAINS WHEAT, MILK AND SOYA\nSTORE IN A CO00L, HYGIENIC AND DRY PLACE TRANSFER wChole\nCONTENTS T0 A CLEAN AIRTIGHT CONTAINER ONCE OPENEDof wFatEner",
+    "labelsTags": [],
+    "scansCount": 215,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901063139329\",\"product_name\":\"bourbon\",\"brand\":\"Britannia\",\"net_quantity\":\"50g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/313/9329/front_en.14.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/313/9329/front_en.14.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/313/9329/ingredients_en.4.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/313/9329/ingredients_en.4.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/313/9329/nutrition_en.9.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/313/9329/nutrition_en.9.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8906010500764",
+    "productName": "balaji wafers chataka pataka",
+    "brands": "Balaji",
+    "quantity": "25g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Biscuits, Crisps, Crackers (Appetizers), namkeen",
+    "ingredientsText": "Rice meal (43%), edible vegetable oil (palmolein, rice bran), corn meal (3%), chickpea flour, edible common salt, spices & condiments 2% (cumin, chilli black pepper, dry mango), dehydrated vegetable powder (onion, garlic) sugar, acidity regulator (ins 330), anticaking agent (ins 551), flavour enhancer (ins 627, ins 631), natural and nature identical flavouring substances (garlic, black pepper), paprika extract (ins 160C).",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:green-dot-india"
+    ],
+    "scansCount": 21,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8906010500764\",\"product_name\":\"balaji wafers chataka pataka\",\"brand\":\"Balaji\",\"net_quantity\":\"25g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "1",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0764/1.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0764/1.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0764/ingredients_en.19.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0764/ingredients_en.19.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0764/nutrition_en.9.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0764/nutrition_en.9.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901063093522",
+    "productName": "Good Day - Cashew Cookies",
+    "brands": "Britannia",
+    "quantity": "52.5 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": "India",
+    "categoriesText": "Biscuits or cookies variety packs, Biscuit mixes, Biscuits/Cookies (Shelf Stable)",
+    "ingredientsText": "INGREDIENTS REFINED WHEAT FLOUR (MAIDA), EDIBLE VEGETABLE OIL (PALM), SUGAR, CASHEW NUTS (4.5%), INVERT SYRUP, MILK SOLIDS, BUTTER (96%), RAISING AGENTS (503&5000TH 100ISED SALT AND EMULSIFIERS (322,471,472) CONTAINS ADDED FLAVOURS (NATURE IDENTICAL AND ARTIFICIAL (MILK AND VANILLA) FLAVOURING SUBSTANCES! (Numbers in brackets as per laternational Numbering System) CONTAINS WHEAT, NUTS, MILK AND SOYA.",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:green-dot-india"
+    ],
+    "scansCount": 2,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901063093522\",\"product_name\":\"Good Day - Cashew Cookies\",\"brand\":\"Britannia\",\"net_quantity\":\"52.5 g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/309/3522/front_en.28.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/309/3522/front_en.28.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/309/3522/ingredients_en.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/309/3522/ingredients_en.10.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/309/3522/nutrition_en.12.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/309/3522/nutrition_en.12.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901063162914",
+    "productName": "Marie Gold Biscuit",
+    "brands": "Britannia",
+    "quantity": "64 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": "India",
+    "categoriesText": "Biscuits",
+    "ingredientsText": "REFINED WHEAT FLOUR (MAIDA) (73%), SUGAR, REFINED PALM OIL, INVERT SUGAR SYRUP, MILK PRODUCTS (MILK SOLIDS & SWEETENED CONDENSED PARTLY SKIMMED MILK), RAISING AGENTS [503(i)&500), 10DISED SALT, MINERALS, ARTIFICIAL (MILK & VANILLA) & NATURE IDENTICAL FLAVOURING SUBSTANCES, EMULSIFIER (472e), DOUGH CONDITIONER (223) VITAMINS AND COLOUR (150d).",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:halal",
+      "en:iso-22000",
+      "en:no-trans-fat",
+      "en:fssc-iso-22000",
+      "en:green-dot-india",
+      "en:haccp"
+    ],
+    "scansCount": 3,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901063162914\",\"product_name\":\"Marie Gold Biscuit\",\"brand\":\"Britannia\",\"net_quantity\":\"64 g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/front_en.3.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/front_en.3.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/ingredients_en.13.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/ingredients_en.13.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/packaging_en.17.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/packaging_en.17.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/nutrition_en.15.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/316/2914/nutrition_en.15.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8906010500559",
+    "productName": "Mung Dal",
+    "brands": "Balaji",
+    "quantity": "25 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Snacks, Food",
+    "ingredientsText": "INGREDIENTS: MUNG BEAN SPLITS (85%), EDIBLE VEGETABLE OIL (PALMOLEIN, RICE BRAN), EDIBLE COMMON SALT, BLACK SALT.",
+    "labelsTags": [],
+    "scansCount": 16,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8906010500559\",\"product_name\":\"Mung Dal\",\"brand\":\"Balaji\",\"net_quantity\":\"25 g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_es",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0559/front_es.15.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0559/front_es.15.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_es",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0559/ingredients_es.12.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0559/ingredients_es.12.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_es",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0559/nutrition_es.7.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0559/nutrition_es.7.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8906010500245",
+    "productName": "Balaji Wafers Masala Sev Murmura",
+    "brands": "Balaji Wafers",
+    "quantity": "40 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Crisps, Wafers",
+    "ingredientsText": "puffed rice (85%), chickpea flour, edible vegetable oil (contains one or more of the following: palmolein, rice bran, corn, cottonseed, rice flour, red lentils, spices & condiments (chilli, black pepper, curry leaves, dried ginger, dry mango powder, coriander, turmeric, fennel, black salt, cumin, asafoetida), sugar, salt, dehydrated vegetable powder (garlic, tamarind, onion), dry mango powder, black salt, sugar, hydrolyzed vegetable protein (soya), maltodextrin, anticaking substances, acidity regulator (E330), raising agent (E500), flavour enhancer (E635)",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:green-dot-india"
+    ],
+    "scansCount": 12,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8906010500245\",\"product_name\":\"Balaji Wafers Masala Sev Murmura\",\"brand\":\"Balaji Wafers\",\"net_quantity\":\"40 g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0245/front_en.20.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0245/front_en.20.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0245/ingredients_en.26.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0245/ingredients_en.26.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0245/nutrition_en.22.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0245/nutrition_en.22.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8906010502232",
+    "productName": "Balaji wafers panjabi tadka",
+    "brands": "Balaji",
+    "quantity": "22g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Crisps, Namkeen",
+    "ingredientsText": "EDIBLE VEGETABLE OIL (PALMOLEIN, RICE BRAN), POTATO FLAKES (23%), CHICKPEA FLOUR (19%), MOTH BEAN FLOUR, STARCH, BLACK SALT, EDIBLE COMMON SALT, SUGAR, DEHYDRATED VEGETABLE POWDER ONION GARLIC, SPICES & CONDIMENTS (CHILLI, DRY MANGO, CUMIN, CORIANDER TURMERIC, NUTMEG, MACE), MILK SOLIDS (WHEY) (0.06%), HYDROLYZED VEGETABLE PROTEIN (SOYA), ACIDITY REGULATOR (INS 296, INS 330 ANTICAKING AGENT (INS 551), FLAVOUR ENHANCER (INS 627, INS 631 TURAL & NATURE IDENTICAL FLAVOURING SUBSTANCES (CHILLI, CUMIN",
+    "labelsTags": [
+      "en:vegetarian"
+    ],
+    "scansCount": 13,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8906010502232\",\"product_name\":\"Balaji wafers panjabi tadka\",\"brand\":\"Balaji\",\"net_quantity\":\"22g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/front_en.6.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/front_en.6.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/ingredients_en.8.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/ingredients_en.8.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/packaging_en.17.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/packaging_en.17.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/nutrition_en.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/2232/nutrition_en.10.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8906010500900",
+    "productName": "Wheelos Masala Flavour",
+    "brands": "Balaji Wafers",
+    "quantity": "22 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": "India",
+    "categoriesText": "Appetizers",
+    "ingredientsText": "REFINED WHEAT FLOUR (MAIDA) (60%), EDIBLE VEGETABLE OIL (PALMOLEIN, RICE BRAN), TAPIOCA STARCH, CORN FLOUR, EDIBLE COMMON SALT, DEHYDRATED VEGETABLE POWDER (ONION, GARLIC, TAMARIND), SPICES & CONDIMENTS 2% (DRY MANGO, CHILLI, PEPPER, CUMIN), SUGAR, YEAST EXTRACT, ACIDITY REGULATOR (INS 296, INS 330, INS 334), NATURAL & NATURE IDENTICAL FLAVOURING SUBSTANCES (MASALA), FLAVOUR ENHANCER (INS 627, INS 631), ANTICAKING AGENT (INS 551, INS 341 (III)), PAPRIKA EXTRACT (INS 160C).",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:green-dot-india"
+    ],
+    "scansCount": 10,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8906010500900\",\"product_name\":\"Wheelos Masala Flavour\",\"brand\":\"Balaji Wafers\",\"net_quantity\":\"22 g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/front_en.20.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/front_en.20.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/ingredients_en.16.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/ingredients_en.16.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/packaging_en.9.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/packaging_en.9.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/nutrition_en.7.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/601/050/0900/nutrition_en.7.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "7622202225512",
+    "productName": "Original Oreo",
+    "brands": "Cadbury",
+    "quantity": "41.75 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": "India",
+    "categoriesText": "Filled biscuits, Des",
+    "ingredientsText": "Refined Wheat Flour (Maida), Sugar, Fractionated Fat, Palmolein, Invert Sugar, Cocoa Solids (2%), Leavening Agents (500)(ii), 503 (ii)), Starch, lodised Salt, Emulsifier (322), Nature Identical Flavouring Substances. Allergen Information: Contains Wheat, Sulphite, Soy. \nMay Contain Milk and Barley.",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:green-dot-india"
+    ],
+    "scansCount": 40,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"7622202225512\",\"product_name\":\"Original Oreo\",\"brand\":\"Cadbury\",\"net_quantity\":\"41.75 g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/220/222/5512/front_en.28.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/762/220/222/5512/front_en.28.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/220/222/5512/ingredients_en.31.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/762/220/222/5512/ingredients_en.31.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/220/222/5512/nutrition_en.15.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/762/220/222/5512/nutrition_en.15.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "6111242100992",
+    "productName": "Perly",
+    "brands": "Jaouda",
+    "quantity": "100 g",
+    "category": "cosmetics",
+    "origin": "imported",
+    "manufacturingPlaces": "Maroc",
+    "origins": "Morocco",
+    "categoriesText": "dairies, fermented-foods, desserts, fermented-milk-products, snacks, dairy-desserts, fermented-dairy-desserts, plain-fermented-dairy-desserts, plain-fermented-dairy-desserts-with-cream",
+    "ingredientsText": "milk cream, cream, sugar, banana, bacteria",
+    "labelsTags": [],
+    "scansCount": 985,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"6111242100992\",\"product_name\":\"Perly\",\"brand\":\"Jaouda\",\"net_quantity\":\"100 g\",\"origin\":\"Morocco\",\"manufacturer\":\"Maroc\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/front_en.216.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/front_en.216.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/ingredients_en.214.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/ingredients_en.214.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/packaging_en.221.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/packaging_en.221.full.jpg"
+      },
+      {
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/nutrition_en.220.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/611/124/210/0992/nutrition_en.220.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901571010790",
+    "productName": "Eno fruit salt",
+    "brands": "Eno",
+    "quantity": "5g",
     "category": "cosmetics",
     "origin": "domestic",
-    "manufacturingPlaces": "Hindustan Unilever Ltd, Unit 6, Plot No 1, Sector 1A, Ranipur, Haridwar - 249403, Uttarakhand",
+    "manufacturingPlaces": "haryana",
     "origins": "India",
-    "categoriesText": "Beauty, Hygiene, Body hygiene, Shower and bath, Shower gels and body wash",
-    "ingredientsText": "Water, Cocamidopropyl Betaine, Sodium Methyl Lauroyl Taurate, Sodium Cocoyl Isethionate, Glycerin, Fragrance, Stearic Acid, Glycol Distearate, Lauric Acid, Carbomer, Phenoxyethanol, Sodium Benzoate, Sodium Hydroxide.",
+    "categoriesText": "Medicine, non-food-products, open-beauty-facts",
+    "ingredientsText": "Ingredients per 5 g sachet: Svarjiksara (Shudh) Nimbukamlam (Shushkam) 2.91 g 2.04 g Contains permitted sweetener, Sodium Saccharin 5 mg/5 g and permitted colours, Brilliant Blue FCF & Tartrazine. Permitted Flavours added g.s. Contains no fruit pulp or fruit extracts.",
     "labelsTags": [
-      "en:fssai-exempt",
-      "en:cosmetic-rules"
+      "en:fast relief from acidity"
     ],
-    "scansCount": 850,
+    "scansCount": 30,
     "sourceSplit": "beauty.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901030012349\",\"product_name\":\"Dove Deep Moisture Nourishing Body Wash\",\"brand\":\"Dove\",\"net_quantity\":\"190 ml\",\"mrp\":\"160.00\",\"origin\":\"India\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901571010790\",\"product_name\":\"Eno fruit salt\",\"brand\":\"Eno\",\"net_quantity\":\"5g\",\"origin\":\"India\",\"manufacturer\":\"haryana\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/001/2349/front_en.5.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/001/2349/front_en.5.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/157/101/0790/front_en.11.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/157/101/0790/front_en.11.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/001/2349/ingredients_en.5.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/001/2349/ingredients_en.5.full.jpg"
-      }
-    ]
-  },
-  {
-    "code": "7622210287412",
-    "productName": "Ferrero Rocher Hazelnut Chocolates",
-    "brands": "Ferrero Rocher",
-    "quantity": "200 g",
-    "category": "imported_goods",
-    "origin": "imported",
-    "manufacturingPlaces": "Ferrero Industriale Italia S.r.l., Alba, Italy",
-    "origins": "Italy",
-    "categoriesText": "Hazelnut Chocolates",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
-    "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"7622210287412\",\"product_name\":\"Ferrero Rocher Hazelnut Chocolates\",\"brand\":\"Ferrero Rocher\",\"net_quantity\":\"200 g\",\"origin\":\"Italy\",\"manufacturer\":\"Ferrero Industriale Italia S.r.l., Alba, Italy\"}",
-    "images": [
-      {
-        "side": "front",
-        "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/157/101/0790/ingredients_en.7.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/157/101/0790/ingredients_en.7.full.jpg"
       },
       {
-        "side": "back",
-        "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/ingredients_en.full.jpg"
+        "side": "bottom_batch",
+        "key": "nutrition_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/157/101/0790/nutrition_en.13.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/157/101/0790/nutrition_en.13.full.jpg"
       }
     ]
   },
   {
-    "code": "8901063142077",
-    "productName": "Haldiram's Nagpur Aloo Bhujia",
-    "brands": "Haldiram's",
-    "quantity": "150 g",
-    "category": "packaged_food",
+    "code": "8809416470511",
+    "productName": "Low PH good morning gel cleanser",
+    "brands": "COSRX",
+    "quantity": "150ml",
+    "category": "cosmetics",
     "origin": "domestic",
-    "manufacturingPlaces": "Haldiram Snacks Pvt Ltd, Sector 68, Noida, UP",
-    "origins": "India",
-    "categoriesText": "Spicy Potato & Gram Flour Snack",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
-    "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901063142077\",\"product_name\":\"Haldiram's Nagpur Aloo Bhujia\",\"brand\":\"Haldiram's\",\"net_quantity\":\"150 g\",\"origin\":\"India\",\"manufacturer\":\"Haldiram Snacks Pvt Ltd, Sector 68, Noida, UP\"}",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Cleansers",
+    "ingredientsText": "Water, Cocamidopropyl Betaine, Sodium Lauroyl nicus Branch/Fruit/Leaf Extract, Butylene Glycol, Saccharomyces Methyl Isethionate, Sodium Chloride, Polysorbate 20, Styrax Japo - Ferment, Cryptomeria Japonica Leaf Extract, Nelumbo Nucifera Leaf Extract, Pinus Palustris Leaf Extract, Ulmus Davidiana Root raria Lobata Root Extract, Melaleuca Alternifolia (Tea Tree) Leaf Oil, Extract, Oenothera Biennis (Evening Primrose) Flower Extract, Pue Acid, Ethyl Hexanediol, 1,2-Hexanediol, Trisodium Ethylenediamine Allantoin, Caprylyl Glycol, Ethylhexylglycerin, Betaine Salicylate, Citric Disuccinate, Sodium Benzoate, Disodium EDTA",
+    "labelsTags": [],
+    "scansCount": 28,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8809416470511\",\"product_name\":\"Low PH good morning gel cleanser\",\"brand\":\"COSRX\",\"net_quantity\":\"150ml\",\"origin\":\"India\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/880/941/647/0511/front_en.15.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/880/941/647/0511/front_en.15.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/ingredients_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/880/941/647/0511/ingredients_en.16.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/880/941/647/0511/ingredients_en.16.full.jpg"
       }
     ]
   },
   {
-    "code": "8901207010116",
-    "productName": "Dabur 100% Pure Honey",
-    "brands": "Dabur",
-    "quantity": "250 g",
-    "category": "packaged_food",
+    "code": "8904109450327",
+    "productName": "Dant Kanti Natural Toothpaste",
+    "brands": "Patanjali",
+    "quantity": "200g",
+    "category": "cosmetics",
     "origin": "domestic",
-    "manufacturingPlaces": "Dabur India Ltd, Baddi, Solan, Himachal Pradesh",
-    "origins": "India",
-    "categoriesText": "Pure Natural Honey",
-    "ingredientsText": null,
-    "labelsTags": [
-      "en:fssai",
-      "en:green-dot-india"
-    ],
-    "scansCount": 150,
-    "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901207010116\",\"product_name\":\"Dabur 100% Pure Honey\",\"brand\":\"Dabur\",\"net_quantity\":\"250 g\",\"origin\":\"India\",\"manufacturer\":\"Dabur India Ltd, Baddi, Solan, Himachal Pradesh\"}",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Toothpastes, Cosmetic-products",
+    "ingredientsText": "(Rt.) 20 mg\r\n(Bk.) 10 mg\r\n(Bk.) 20 mg\r\n(Sd.) 20 mg\r\n(Lf.) 10 mg\r\nSyzygium aromaticum (Fl. Bd.) 10 mg\r\n(Fr.) 10 mg\r\n(Wp.) 10 mg\r\n(St.) 10 mg\r\n(Fr.) 10 mg\r\n(Rt.) 10 mg\r\n(St.) 10 mg\r\n5 mg\r\nAnacyclus pyrethrum\r\nAzadirachta indica\r\nAcacia arabica\r\nXanthoxylum alatum\r\nMentha spicata\r\nPiper sylvaticum\r\nBarleria prionitis\r\nMimusops elengi\r\nEmbelia ribes\r\nCurcuma longa\r\nSalvadora persica\r\n(Fr.)\r\nQuercus infectoria",
+    "labelsTags": [],
+    "scansCount": 21,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8904109450327\",\"product_name\":\"Dant Kanti Natural Toothpaste\",\"brand\":\"Patanjali\",\"net_quantity\":\"200g\",\"origin\":\"India\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/front_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/front_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/410/945/0327/front_en.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/410/945/0327/front_en.10.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/ingredients_en.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/ingredients_en.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/410/945/0327/ingredients_en.3.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/410/945/0327/ingredients_en.3.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "4084500488465",
+    "productName": "Deodorant",
+    "brands": "Old spice",
+    "quantity": "50",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Cosmetic products",
+    "ingredientsText": "/INGREDIENTE: /CbCTABKИ:/ SASTOJCI: SASTOJCI: /COСTOJKИ:/ PËRBËRËSIT:/ EYETATIKA: Dipropylene Glycol, Aqua, Propylene Glycol, Sodium Stearate, Poloxamine 1307, Parfum, PPG-3 Myristyl Ether, Limonene, Tetrasodium EDTA, Linalool, Benzyl Salicylate, Citral, Geraniol, Citronellol, Pentaerythrityl Tetra-di-t-butyl Hydroxyhydrocinnamate, CI 42090 IE UKE ZA MT Deodorant Stick. RO MD Deodorant. BG Деo-стик. RS Dezodorans stik. BA ME Dezodorans u stiku. MДезодоранс стик. AL Deodorant Stick. GRCY Αποσμητικό στικ. 5 PP ES Desodorante en barra. PT Desodorizante em stick. UK ONLY Recycle Procter & Gamble, 65823 Schwalbach/Ts., Germany Procter & Gamble UK, Weybridge, Surrey, KT13 0XP, UK 50 ml/mлe",
+    "labelsTags": [],
+    "scansCount": 24,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"4084500488465\",\"product_name\":\"Deodorant\",\"brand\":\"Old spice\",\"net_quantity\":\"50\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/408/450/048/8465/front_en.3.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/408/450/048/8465/front_en.3.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/408/450/048/8465/ingredients_en.7.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/408/450/048/8465/ingredients_en.7.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_pt",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/408/450/048/8465/packaging_pt.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/408/450/048/8465/packaging_pt.10.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "9102453113625",
+    "productName": "MUUCHSTAC Face wash",
+    "brands": "Muuchstac",
+    "quantity": "100ml",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Face wash",
+    "ingredientsText": null,
+    "labelsTags": [],
+    "scansCount": 17,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"9102453113625\",\"product_name\":\"MUUCHSTAC Face wash\",\"brand\":\"Muuchstac\",\"net_quantity\":\"100ml\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/910/245/311/3625/front_en.18.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/910/245/311/3625/front_en.18.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/910/245/311/3625/ingredients_en.8.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/910/245/311/3625/ingredients_en.8.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/910/245/311/3625/packaging_en.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/910/245/311/3625/packaging_en.10.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901138509231",
+    "productName": "Lip Balm",
+    "brands": "Himalaya",
+    "quantity": "10g",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": "India",
+    "categoriesText": "Lip balms",
+    "ingredientsText": "OILS: Eranda (Ricinus communis)* Sd. 10 mg, Garijara (Daucus carota) Sd. 10 mg, Godhuma (Triticum sativum) Gr. 10 mg, Hyamaraka (Wrightia tinctoria)* Lf. 10 mg, Narikela (Cocos nucifera) Endos. 10 mg.",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:green-dot",
+      "en:green-dot-india",
+      "en:not-tested-on-animals"
+    ],
+    "scansCount": 17,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901138509231\",\"product_name\":\"Lip Balm\",\"brand\":\"Himalaya\",\"net_quantity\":\"10g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/113/850/9231/front_en.34.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/113/850/9231/front_en.34.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/113/850/9231/ingredients_en.20.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/113/850/9231/ingredients_en.20.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/113/850/9231/packaging_en.22.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/113/850/9231/packaging_en.22.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "0769915195606",
+    "productName": "The Ordinary AHA 30% + BHA 2% Peeling Solution",
+    "brands": "The Ordinary",
+    "quantity": "30 ml",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": null,
+    "ingredientsText": null,
+    "labelsTags": [],
+    "scansCount": 21,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"0769915195606\",\"product_name\":\"The Ordinary AHA 30% + BHA 2% Peeling Solution\",\"brand\":\"The Ordinary\",\"net_quantity\":\"30 ml\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/076/991/519/5606/front_en.6.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/076/991/519/5606/front_en.6.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/076/991/519/5606/ingredients_en.8.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/076/991/519/5606/ingredients_en.8.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901314765352",
+    "productName": "Strong Teeth",
+    "brands": "Colgate",
+    "quantity": "100 g",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": null,
+    "ingredientsText": "Calcium Carbonate, Water, Sorbitol, Sodium Lauryl Sulfate, Arginine, Flavor, Titanium Dioxide, Hydrated Silica, Sodium Monofluorophosphate, Potassium Nitrate, Sodium Bicarbonate, Cellulose Gum, Sodium Silicate, Benzyl Alcohol, Sodium Saccharin, Xanthan Gum, Eugenol, Limonene",
+    "labelsTags": [
+      "en:vegetarian",
+      "en:green-dot-india"
+    ],
+    "scansCount": 13,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901314765352\",\"product_name\":\"Strong Teeth\",\"brand\":\"Colgate\",\"net_quantity\":\"100 g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/131/476/5352/front_en.11.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/131/476/5352/front_en.11.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/131/476/5352/ingredients_en.13.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/131/476/5352/ingredients_en.13.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "3282779035576",
+    "productName": "Eau thermale",
+    "brands": "Avene",
+    "quantity": "50 mL",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "de:thermalwasser",
+    "ingredientsText": "Avene thermal spring water, nitrogen",
+    "labelsTags": [],
+    "scansCount": 14,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"3282779035576\",\"product_name\":\"Eau thermale\",\"brand\":\"Avene\",\"net_quantity\":\"50 mL\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/328/277/903/5576/front_en.11.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/328/277/903/5576/front_en.11.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/328/277/903/5576/ingredients_en.20.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/328/277/903/5576/ingredients_en.20.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8906005274106",
+    "productName": "Gentle Skin Cleanser",
+    "brands": "Cetaphil",
+    "quantity": "125ml",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": null,
+    "ingredientsText": "AQUA, GLYCERIN, CETEARYL ALCOHOL, PANTHENOL, NIACINAMIDE, PANTOLACTONE, XANTHAN GUM, SODIUM COCOYL ISETHIONATE, SODIUM BENZOATE, CITRIC ACID.",
+    "labelsTags": [],
+    "scansCount": 13,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8906005274106\",\"product_name\":\"Gentle Skin Cleanser\",\"brand\":\"Cetaphil\",\"net_quantity\":\"125ml\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/600/527/4106/front_en.6.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/600/527/4106/front_en.6.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/600/527/4106/ingredients_en.9.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/600/527/4106/ingredients_en.9.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8904109400643",
+    "productName": "Saundarya aloe vera gel",
+    "brands": "Patanjali",
+    "quantity": "150ml",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "non-food-products, open-beauty-facts",
+    "ingredientsText": "aloe barbadensis\r\npermitted colour",
+    "labelsTags": [],
+    "scansCount": 11,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8904109400643\",\"product_name\":\"Saundarya aloe vera gel\",\"brand\":\"Patanjali\",\"net_quantity\":\"150ml\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/410/940/0643/front_en.4.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/410/940/0643/front_en.4.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/410/940/0643/ingredients_en.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/410/940/0643/ingredients_en.10.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901030869112",
+    "productName": "Ponds Body powders",
+    "brands": "Ponds",
+    "quantity": "100g",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Body powders",
+    "ingredientsText": "TALC HYDRATED MAGNESIUM SILICATEL CALCU CARBONATE, TITANIUM DIOXIDE, FRAGRANCE, NIACINAMIDE DIPROPYLENE GLYCOL, TITANIUM DIOXIDE&ALUMINUM HYDROXIDE&STEARIC ACID, ALPHA-ISOMETHYL IONONE BENZYL ALCOHOL, CITRONELLOL, EUGENOL, GERANIOL ISOEUGENOL, LIMONENE, LINALOOL, CI 77492, CI 77491, CIT USAGE",
+    "labelsTags": [],
+    "scansCount": 13,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901030869112\",\"product_name\":\"Ponds Body powders\",\"brand\":\"Ponds\",\"net_quantity\":\"100g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/086/9112/front_en.3.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/086/9112/front_en.3.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/086/9112/ingredients_en.5.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/086/9112/ingredients_en.5.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/086/9112/packaging_en.7.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/086/9112/packaging_en.7.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901138506377",
+    "productName": "Himalaya Besleyici El & Vücut Kremi",
+    "brands": "Himalaya",
+    "quantity": "50 ml",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "open-beauty-facts",
+    "ingredientsText": "Aqua, Paraffinum Liquidum, Glycerin, Cetearyl Ethylhexanoate, Cetyl Alcohol, Cetearyl Alcohol, Glyceryl Stearate SE, Phenoxyethanol, Parfum, Aloe Barbadensis Leaf Extract, Withania Somnifera Root Extract, Centella Asiatica Extract, Carbomer, Sodium Benzoate, Glyceryl Stearate, PEG-100 Stearate, Pyrus Malus Fruit Extract, Sodium Hydroxide, BHT, Disodium EDTA, Hexyl Cinnamal, Benzyl Salicylate, Linalool, Hydroxycitronellal, Limonene",
+    "labelsTags": [],
+    "scansCount": 10,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901138506377\",\"product_name\":\"Himalaya Besleyici El & Vücut Kremi\",\"brand\":\"Himalaya\",\"net_quantity\":\"50 ml\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/113/850/6377/front_en.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/113/850/6377/front_en.10.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "1",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/113/850/6377/1.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/113/850/6377/1.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901287100013",
+    "productName": "Mysore Sandal Soap",
+    "brands": "Karnataka Soaps & Detergents Ltd.",
+    "quantity": "75g",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": "India",
+    "categoriesText": "Bar soaps",
+    "ingredientsText": "Sodium Palmate, Sodium Palm Kernelate, Aqua, Titanium Dioxide, Tetrasodium EDTA, Glycerine, Sodium Chloride, Sandalwood Oil, Fragrance & Cosmetic Colours (C.I.No. 47000, C.I.No. 26100 & C.I.No. 61565)",
+    "labelsTags": [],
+    "scansCount": 11,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901287100013\",\"product_name\":\"Mysore Sandal Soap\",\"brand\":\"Karnataka Soaps & Detergents Ltd.\",\"net_quantity\":\"75g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/128/710/0013/front_en.11.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/128/710/0013/front_en.11.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/128/710/0013/ingredients_en.14.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/128/710/0013/ingredients_en.14.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "89003978",
+    "productName": "Iodex",
+    "brands": "Iodex",
+    "quantity": "40g",
+    "category": "cosmetics",
+    "origin": "domestic",
+    "manufacturingPlaces": null,
+    "origins": null,
+    "categoriesText": "Bones",
+    "ingredientsText": null,
+    "labelsTags": [],
+    "scansCount": 14,
+    "sourceSplit": "beauty.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"89003978\",\"product_name\":\"Iodex\",\"brand\":\"Iodex\",\"net_quantity\":\"40g\",\"origin\":\"India\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/89003978/front_en.4.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/89003978/front_en.4.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/89003978/ingredients_en.8.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/89003978/ingredients_en.8.full.jpg"
+      },
+      {
+        "side": "side_pricing",
+        "key": "packaging_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/89003978/packaging_en.10.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/89003978/packaging_en.10.full.jpg"
       }
     ]
   }

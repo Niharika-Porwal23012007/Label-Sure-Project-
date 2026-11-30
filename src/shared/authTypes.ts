@@ -17,6 +17,9 @@ export interface RoleDirectionOfUse {
 
 export interface UserIdentity {
   id: string;
+  demoLoginId: string;
+  dashboardPath: string;
+  portalName: string;
   role: UserRole;
   fullName: string;
   designation: string;
@@ -27,7 +30,7 @@ export interface UserIdentity {
   jurisdictionOrZone: string;
   avatarInitials: string;
   badgeLabel: string;
-  badgeTone: 'blue' | 'emerald' | 'amber';
+  badgeTone: 'blue' | 'emerald' | 'amber' | 'violet';
   authorizedScopes: string[];
   directionOfUse: RoleDirectionOfUse;
 }
@@ -35,6 +38,9 @@ export interface UserIdentity {
 export const REAL_IDENTITIES: Record<UserRole, UserIdentity> = {
   inspector: {
     id: 'USR-INSP-01',
+    demoLoginId: 'INSP-01',
+    dashboardPath: '/inspector',
+    portalName: 'Inspector Portal',
     role: 'inspector',
     fullName: 'Inspector Rajesh Sharma',
     designation: 'Senior Inspector of Legal Metrology & Enforcement Officer',
@@ -101,7 +107,7 @@ export const REAL_IDENTITIES: Record<UserRole, UserIdentity> = {
         'Authority to order immediate stop-sale on packages missing mandatory consumer care or MRP declarations.',
       ],
       prohibitedOrRestrictedActions: [
-        'Inspectors cannot modify baseline regulatory rules or change threshold parameters.',
+        'Inspectors cannot modify baseline regulatory rules, edit rule thresholds, or publish rule versions.',
         'Must not delete historical inspection audit trails or omit photographic evidence.',
       ],
     },
@@ -109,6 +115,9 @@ export const REAL_IDENTITIES: Record<UserRole, UserIdentity> = {
 
   manufacturer: {
     id: 'USR-MFG-02',
+    demoLoginId: 'MSME-02',
+    dashboardPath: '/msme',
+    portalName: 'MSME QA Portal',
     role: 'manufacturer',
     fullName: 'Priya Nair',
     designation: 'Head of Quality Assurance & Packaging Regulatory Affairs',
@@ -173,14 +182,17 @@ export const REAL_IDENTITIES: Record<UserRole, UserIdentity> = {
         'Duty to ensure pre-printed labels maintain strict legal declaration veracity under Rule 6.',
       ],
       prohibitedOrRestrictedActions: [
-        'Manufacturers cannot alter government statutory rules or modify enforcement complaint logs.',
-        'Cannot override officer enforcement decisions or delete seized inspection records.',
+        'Manufacturers cannot access regional enforcement heatmaps, smart alerts, or file/triage consumer complaints.',
+        'Cannot adjudicate official inspector reviews, alter government rules, or delete audit records.',
       ],
     },
   },
 
   maintainer: {
     id: 'USR-ADMIN-03',
+    demoLoginId: 'ADMIN-03',
+    dashboardPath: '/admin',
+    portalName: 'Admin Console',
     role: 'maintainer',
     fullName: 'Dr. Ananya Verma',
     designation: 'Chief Director of Standards & Legal Metrology Policy',
@@ -246,6 +258,80 @@ export const REAL_IDENTITIES: Record<UserRole, UserIdentity> = {
       ],
       prohibitedOrRestrictedActions: [
         'Cannot tamper with immutable audit logs or conceal verified statutory violations.',
+        'Does not run field inspection screenings or override individual inspector adjudications.',
+      ],
+    },
+  },
+
+  public: {
+    id: 'USR-PUB-04',
+    demoLoginId: 'PUBLIC-04',
+    dashboardPath: '/public',
+    portalName: 'Public Portal',
+    role: 'public',
+    fullName: 'Aarav Mehta',
+    designation: 'Registered Consumer & Citizen Transparency Viewer',
+    departmentOrCompany: 'National Consumer Helpline / Public Transparency Portal',
+    employeeOrRegId: 'CITIZEN-PORTAL-04',
+    email: 'citizen.viewer@consumer.in',
+    passwordHash: 'PublicViewer@2026',
+    jurisdictionOrZone: 'All India Public Consumer Access',
+    avatarInitials: 'AM',
+    badgeLabel: 'General Public Viewer',
+    badgeTone: 'violet',
+    authorizedScopes: [
+      'compliance_reports:view_readonly',
+      'compliance_certificate:export',
+      'consumer_complaint:submit',
+      'complaint_ticket:track',
+    ],
+    directionOfUse: {
+      roleTitle: 'General Public Viewer & Consumer Complainant',
+      statutoryBasis:
+        'Consumer Protection Act, 2019 & Legal Metrology (Packaged Commodities) Rules, 2011 (Right to Information on Mandatory MRP & Label Declarations).',
+      realWorldPersona:
+        'Everyday shopper or consumer rights advocate verifying published product compliance reports, inspecting label evidence photos, and reporting MRP overcharging or missing statutory declarations.',
+      operationalMandate:
+        'Inspect published compliance reports in read-only mode to verify product declaration compliance, and submit geo-tagged consumer complaints with store receipt or package photo evidence for Legal Metrology officer investigation.',
+      responsibilities: [
+        'Browse published product compliance reports, rule-by-rule findings, and label evidence images.',
+        'Download read-only JSON or PDF copies of compliance reports for consumer reference.',
+        'File geo-tagged complaints directly from flagged reports or submit new MRP overcharging reports with photos.',
+        'Track the investigation and resolution status of consumer complaint tickets.',
+      ],
+      workflowSteps: [
+        {
+          step: 1,
+          title: 'Browse Public Compliance Reports',
+          description:
+            'Search products by name, category, or status to review verified label declarations and photographic evidence.',
+        },
+        {
+          step: 2,
+          title: 'Inspect Rule Findings & QR Parity',
+          description:
+            'Open any report to verify MRP, Net Weight, FSSAI license, expiry dates, and QR match status.',
+        },
+        {
+          step: 3,
+          title: 'File a Geo-Tagged Consumer Complaint',
+          description:
+            'Click "File Complaint" on any flagged report or open the Complaint Portal to report overcharging with store photos.',
+        },
+        {
+          step: 4,
+          title: 'Track Officer Triage & Resolution',
+          description:
+            'Monitor ticket progress from Submitted through Under Review, Escalated, or Resolved with action notes.',
+        },
+      ],
+      legalPowersOrDuties: [
+        'Right to inspect published compliance verification summaries before or after purchase.',
+        'Right to lodge MRP overcharging, tampered date, or missing label complaints with photo evidence.',
+      ],
+      prohibitedOrRestrictedActions: [
+        'Public viewers cannot execute official enforcement inspections or pre-market MSME audits.',
+        'Cannot adjudicate inspector reviews, triage or change complaint ticket statuses, delete reports, or edit regulatory rules.',
       ],
     },
   },
@@ -291,26 +377,52 @@ export function clearSession(): void {
   }
 }
 
+export const LOGIN_PATH = '/login';
+
+export function getDashboardPathForRole(role: UserRole): string {
+  return REAL_IDENTITIES[role]?.dashboardPath ?? '/public';
+}
+
+export function parseRoleFromPath(pathname: string): UserRole | null {
+  const clean = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
+  if (clean === '/inspector' || clean.startsWith('/inspector/')) return 'inspector';
+  if (clean === '/msme' || clean === '/manufacturer' || clean.startsWith('/msme/')) {
+    return 'manufacturer';
+  }
+  if (clean === '/admin' || clean === '/maintainer' || clean.startsWith('/admin/')) {
+    return 'maintainer';
+  }
+  if (clean === '/public' || clean === '/citizen' || clean.startsWith('/public/')) {
+    return 'public';
+  }
+  return null;
+}
+
 export function validateCredentials(
-  email: string,
+  loginIdOrEmail: string,
   password: string
 ): { success: boolean; identity?: UserIdentity; error?: string } {
-  const cleanEmail = email.trim().toLowerCase();
+  const cleanInput = loginIdOrEmail.trim().toLowerCase();
   const identity = Object.values(REAL_IDENTITIES).find(
-    (u) => u.email.toLowerCase() === cleanEmail
+    (u) =>
+      u.email.toLowerCase() === cleanInput ||
+      u.demoLoginId.toLowerCase() === cleanInput ||
+      u.id.toLowerCase() === cleanInput ||
+      u.employeeOrRegId.toLowerCase() === cleanInput
   );
 
   if (!identity) {
     return {
       success: false,
-      error: 'Unrecognized credentials. Please select one of the registered official identities below.',
+      error:
+        'Unrecognized Login ID or email. Use one of the Demo Login IDs (INSP-01, MSME-02, ADMIN-03, PUBLIC-04) or click Demo Login.',
     };
   }
 
   if (identity.passwordHash !== password) {
     return {
       success: false,
-      error: 'Incorrect password for this official identity. (Click "Show Demo Passwords" below for instant access).',
+      error: `Incorrect password for ${identity.demoLoginId} (${identity.email}). Check the demo credentials shown below.`,
     };
   }
 

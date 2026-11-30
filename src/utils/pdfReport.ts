@@ -1,8 +1,10 @@
 import { jsPDF } from 'jspdf';
+import { getEnrichedAnalysisInsights } from '../shared/productIntelligence';
 import { CATEGORY_LABELS } from '../shared/rules';
 import type { AnalysisRecord } from '../shared/types';
 
 export function downloadCompliancePdf(analysis: AnalysisRecord): void {
+  const insights = getEnrichedAnalysisInsights(analysis);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -34,7 +36,7 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
 
   y = 88;
 
-  // Screening-only disclaimer (BR-06, SRS 11.1)
+  // Screening-only disclaimer
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
   doc.rect(margin, y, maxWidth, 38, 'FD');
@@ -44,7 +46,7 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
   doc.text('SCREENING-ONLY DISCLAIMER:', margin + 10, y + 14);
   doc.setFont('helvetica', 'normal');
   doc.text(
-    'This automated report is a compliance screening aid under LMPC Rules, 2011. It does not constitute official legal certification, enforcement adjudication, or a penalty notice. Unverified items require human inspection.',
+    'This automated report is a compliance screening aid under LMPC Rules, 2011 and FSSAI / FSSL Regulations. It does not constitute official legal certification or a penalty notice.',
     margin + 10,
     y + 26,
     { maxWidth: maxWidth - 20 }
@@ -52,11 +54,11 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
 
   y += 54;
 
-  // Product & Overall Summary
+  // Product & Intelligence Summary
   doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.text('Inspection Summary', margin, y);
+  doc.text('Inspection & Product Intelligence Summary', margin, y);
   y += 16;
 
   doc.setFont('helvetica', 'normal');
@@ -65,15 +67,26 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
     `Product Name: ${analysis.productContext.productNameHint || 'Not specified'}`,
     `Category: ${CATEGORY_LABELS[analysis.productContext.category]}  |  Origin: ${analysis.productContext.origin.toUpperCase()}  |  Submitted Sides: ${analysis.images.length}`,
     `Overall Screening Status: ${analysis.overallStatus}  (Pass: ${analysis.summaryCounts.pass} · Fail: ${analysis.summaryCounts.fail} · Warning: ${analysis.summaryCounts.warning} · Unverified: ${analysis.summaryCounts.unverified})`,
+    `Nutrition / Health Score: ${
+      insights.nutritionProfile.available
+        ? `${insights.nutritionProfile.healthScore}/100 (Nutri-Score ${insights.nutritionProfile.nutriGrade}, Energy ${insights.nutritionProfile.caloriesKcal ?? 'N/A'} kcal, Sugar ${insights.nutritionProfile.sugarG ?? 'N/A'}g, Sodium ${insights.nutritionProfile.sodiumMg ?? 'N/A'}mg)`
+        : 'Non-food product'
+    }`,
+    `FSSAI Originality: ${insights.fssaiVerification.authorityNote}`,
+    `Text Size (LMPC Rule 8): ${insights.textLegibility.note}`,
+    `Company Standard Match: ${insights.companyStandardMatch.summary}`,
   ];
   for (const line of summaryLines) {
-    doc.text(line, margin, y);
-    y += 14;
+    const split = doc.splitTextToSize(line, maxWidth);
+    ensureSpace(split.length * 13 + 4);
+    doc.text(split, margin, y);
+    y += split.length * 13;
   }
 
   y += 10;
 
   // Rule-wise Findings
+  ensureSpace(40);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.text('Rule-Wise Findings & Explainability Trace', margin, y);
@@ -87,7 +100,6 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
     doc.setFillColor(255, 255, 255);
     doc.rect(margin, y, maxWidth, 76, 'FD');
 
-    // Status color indicator text
     if (effectiveStatus === 'PASS') doc.setTextColor(21, 128, 61);
     else if (effectiveStatus === 'FAIL') doc.setTextColor(185, 28, 28);
     else if (effectiveStatus === 'WARNING') doc.setTextColor(180, 83, 9);
@@ -154,6 +166,7 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
 }
 
 export function downloadJsonReport(analysis: AnalysisRecord): void {
+  const insights = getEnrichedAnalysisInsights(analysis);
   const exportPayload = {
     schema: 'labelsure-compliance-report-v1',
     disclaimer:
@@ -164,6 +177,11 @@ export function downloadJsonReport(analysis: AnalysisRecord): void {
     productContext: analysis.productContext,
     overallStatus: analysis.overallStatus,
     summaryCounts: analysis.summaryCounts,
+    nutritionProfile: insights.nutritionProfile,
+    fssaiVerification: insights.fssaiVerification,
+    textLegibility: insights.textLegibility,
+    companyStandardMatch: insights.companyStandardMatch,
+    publicNotices: insights.publicNotices,
     extractedFields: analysis.extractedFields,
     ruleResults: analysis.ruleResults,
     qrVerification: analysis.qrVerification,

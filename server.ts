@@ -18,12 +18,22 @@ import {
   crossVerifyQrData,
   evaluateCompliance,
 } from './src/shared/complianceEngine';
-import { INDIAN_CITY_PRESETS, presetToGeoLocation } from './src/shared/geoPresets';
+import {
+  findNearestIndianCity,
+  INDIAN_CITY_PRESETS,
+  presetToGeoLocation,
+} from './src/shared/geoPresets';
+import { getEnrichedAnalysisInsights } from './src/shared/productIntelligence';
 import {
   computeComplaintSeverity,
   generateNotificationsForAnalysis,
   generateNotificationsForComplaint,
 } from './src/shared/monitoringEngine';
+import {
+  canRolePerform,
+  filterAnalysesForRole,
+  parseValidUserRole,
+} from './src/shared/rolePermissions';
 import type {
   AnalysisRecord,
   ComplaintIssueType,
@@ -61,6 +71,45 @@ function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 }
 
+function resolveRequestRole(req: express.Request): UserRole | null {
+  const headerRole = parseValidUserRole(
+    Array.isArray(req.headers['x-user-role'])
+      ? req.headers['x-user-role'][0]
+      : req.headers['x-user-role']
+  );
+  if (headerRole) return headerRole;
+
+  const bodyRole =
+    req.body && typeof req.body === 'object'
+      ? parseValidUserRole((req.body as Record<string, unknown>).role)
+      : null;
+  if (bodyRole) return bodyRole;
+
+  return parseValidUserRole(req.query.role);
+}
+
+function denyRoleAction(
+  res: express.Response,
+  role: UserRole | null,
+  action: string,
+  target: string,
+  message: string
+): void {
+  const store = readStore();
+  store.auditEvents.unshift({
+    eventId: createId('EVT'),
+    timestamp: new Date().toISOString(),
+    actor: role ? `Role:${role}` : 'Unauthenticated Request',
+    role: role ?? 'public',
+    action,
+    target,
+    outcome: 'denied',
+    details: message,
+  });
+  writeStore(store);
+  res.status(403).json({ error: message });
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
@@ -75,28 +124,124 @@ async function startServer() {
     });
   });
 
-  // List persisted analyses (most recent first)
-  app.get('/api/analyses', (_req, res) => {
+  app.get('/api/geo/reverse', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      res.status(400).json({ error: 'Valid latitude and longitude coordinates are required.' });
+      return;
+    }
+
+    const nearest = findNearestIndianCity(lat, lng);
+    let resolved: GeoLocation = {
+      city: nearest.city,
+      state: nearest.state,
+      district: nearest.district,
+      lat,
+      lng,
+      source: 'gps',
+    };
+
+    try {
+      const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+        String(lat)
+      )}&lon=${encodeURIComponent(String(lng))}&zoom=16&addressdetails=1`;
+      const upstream = await fetch(nominatimUrl, {
+        signal: AbortSignal.timeout(4000),
+        headers: {
+          'User-Agent': 'LabelSureCompliancePortal/1.0',
+          'Accept-Language': 'en',
+        },
+      });
+      if (upstream.ok) {
+        const data = (await upstream.json()) as {
+          address?: {
+            suburb?: string;
+            neighbourhood?: string;
+            road?: string;
+            city?: string;
+            town?: string;
+            village?: string;
+            state_district?: string;
+            county?: string;
+            state?: string;
+          };
+        };
+        const addr = data.address;
+        if (addr) {
+          const city = addr.city || addr.town || addr.village || nearest.city;
+          const state = addr.state || nearest.state;
+          const district = addr.state_district || addr.county || nearest.district;
+          const locality = addr.suburb || addr.neighbourhood || addr.road || undefined;
+          resolved = {
+            city,
+            state,
+            district,
+            locality,
+            lat,
+            lng,
+            source: 'gps',
+          };
+        }
+      }
+    } catch {
+      // Fallback gracefully to nearest Indian city preset
+    }
+
+    res.json({ location: resolved });
+  });
+
+  // List persisted analyses (most recent first, scoped for MSME self-audits)
+  app.get('/api/analyses', (req, res) => {
+    const role = resolveRequestRole(req);
+    const catalog = loadDatasetCatalog();
     const store = readStore();
-    const sorted = [...store.analyses].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    res.json({ analyses: sorted });
+    const sorted = [...store.analyses]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .map((a) => ({
+        ...a,
+        ...getEnrichedAnalysisInsights(a, catalog),
+      }));
+    const scoped = role ? filterAnalysesForRole(sorted, role) : sorted;
+    res.json({ analyses: scoped });
   });
 
   // Get a single analysis by ID
   app.get('/api/analyses/:id', (req, res) => {
+    const role = resolveRequestRole(req);
+    const catalog = loadDatasetCatalog();
     const store = readStore();
     const found = store.analyses.find((a) => a.analysisId === req.params.id);
     if (!found) {
       res.status(404).json({ error: 'Analysis record not found.' });
       return;
     }
-    res.json({ analysis: found });
+    if (role === 'manufacturer' && found.role !== 'manufacturer') {
+      res.status(403).json({ error: 'MSME accounts can only access their own pre-market audit reports.' });
+      return;
+    }
+    res.json({
+      analysis: {
+        ...found,
+        ...getEnrichedAnalysisInsights(found, catalog),
+      },
+    });
   });
 
-  // Delete an analysis (retention control)
+  // Delete an analysis (Admin / Maintainer retention control only)
   app.delete('/api/analyses/:id', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (!role || !canRolePerform(role, 'delete_analysis')) {
+      denyRoleAction(
+        res,
+        role,
+        'ANALYSIS_DELETE_DENIED',
+        req.params.id,
+        'Only Central Standards Administrators can delete audit registry records.'
+      );
+      return;
+    }
+
     const store = readStore();
     const idx = store.analyses.findIndex((a) => a.analysisId === req.params.id);
     if (idx === -1) {
@@ -107,8 +252,8 @@ async function startServer() {
     store.auditEvents.unshift({
       eventId: createId('EVT'),
       timestamp: new Date().toISOString(),
-      actor: 'Authorized User',
-      role: removed.role,
+      actor: 'Central Standards Administrator',
+      role,
       action: 'ANALYSIS_DELETED',
       target: removed.analysisId,
       outcome: 'success',
@@ -152,10 +297,18 @@ async function startServer() {
           decodedQrs = [];
         }
 
-        const role: UserRole =
-          req.body.role === 'manufacturer' || req.body.role === 'maintainer'
-            ? req.body.role
-            : 'inspector';
+        const resolvedRole = resolveRequestRole(req) ?? 'inspector';
+        if (!canRolePerform(resolvedRole, 'run_inspection')) {
+          denyRoleAction(
+            res,
+            resolvedRole,
+            'ANALYSIS_RUN_DENIED',
+            'new-inspection',
+            'Only Legal Metrology Inspectors and MSME Packaging QA Leads can execute compliance screenings.'
+          );
+          return;
+        }
+        const role: UserRole = resolvedRole;
 
         let parsedLocation: GeoLocation | undefined;
         if (req.body.location) {
@@ -337,10 +490,11 @@ async function startServer() {
               qrSource
             );
 
-            // Stage 4: Overall Status Aggregation
+            // Stage 4: Overall Status Aggregation & Enriched Product Intelligence
             const { overallStatus, summaryCounts } = aggregateOverallStatus(ruleResults);
+            const catalog = loadDatasetCatalog();
 
-            const completedRecord: AnalysisRecord = {
+            const baseCompleted: AnalysisRecord = {
               analysisId,
               createdAt,
               createdBy: actorName,
@@ -355,6 +509,11 @@ async function startServer() {
               qrVerification,
               overallStatus,
               summaryCounts,
+            };
+
+            const completedRecord: AnalysisRecord = {
+              ...baseCompleted,
+              ...getEnrichedAnalysisInsights(baseCompleted, catalog),
             };
 
             mutateStore((latest) => {
@@ -457,8 +616,20 @@ async function startServer() {
     });
   });
 
-  // Human-in-the-loop review override for UNVERIFIED or WARNING items (BR-07)
+  // Human-in-the-loop review override for UNVERIFIED or WARNING items (Inspector only — BR-07)
   app.post('/api/analyses/:id/review', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (!role || !canRolePerform(role, 'adjudicate_review')) {
+      denyRoleAction(
+        res,
+        role,
+        'HUMAN_REVIEW_DENIED',
+        req.params.id,
+        'Only Legal Metrology Inspectors can adjudicate flagged compliance rules.'
+      );
+      return;
+    }
+
     const { resultId, decision, note, actor } = req.body as {
       resultId: string;
       decision: ComplianceStatus;
@@ -523,28 +694,29 @@ async function startServer() {
 
   // Save/update draft rule set (Maintainer only — FR-020, AUTH-06)
   app.post('/api/rules/draft', (req, res) => {
-    const { role, versionId, name, sourceCitation, rules } = req.body as {
-      role: UserRole;
+    const resolvedRole = resolveRequestRole(req);
+    const { versionId, name, sourceCitation, rules } = req.body as {
+      role?: UserRole;
       versionId: string;
       name: string;
       sourceCitation: string;
       rules: RuleDefinition[];
     };
 
-    if (role !== 'maintainer') {
+    if (!resolvedRole || !canRolePerform(resolvedRole, 'manage_rules')) {
       const store = readStore();
       store.auditEvents.unshift({
         eventId: createId('EVT'),
         timestamp: new Date().toISOString(),
         actor: 'Unauthorized Role Attempt',
-        role: role || 'inspector',
+        role: resolvedRole || 'inspector',
         action: 'RULE_DRAFT_UPDATE',
         target: versionId || 'draft',
         outcome: 'denied',
         details: 'Role lacked Rule Maintainer permissions.',
       });
       writeStore(store);
-      res.status(401).json({ error: 'Only Rule Maintainers can edit or create draft rule sets.' });
+      res.status(403).json({ error: 'Only Rule Maintainers can edit or create draft rule sets.' });
       return;
     }
 
@@ -599,10 +771,17 @@ async function startServer() {
 
   // Publish a draft rule set as the new active version (FR-021, BR-02, BR-08, AT-10)
   app.post('/api/rules/publish', (req, res) => {
-    const { role, versionId } = req.body as { role: UserRole; versionId: string };
+    const resolvedRole = resolveRequestRole(req);
+    const { versionId } = req.body as { role?: UserRole; versionId: string };
 
-    if (role !== 'maintainer') {
-      res.status(401).json({ error: 'Only Rule Maintainers can publish rule-set versions.' });
+    if (!resolvedRole || !canRolePerform(resolvedRole, 'manage_rules')) {
+      denyRoleAction(
+        res,
+        resolvedRole,
+        'RULE_PUBLISH_DENIED',
+        versionId || 'publish',
+        'Only Rule Maintainers can publish rule-set versions.'
+      );
       return;
     }
 
@@ -672,6 +851,18 @@ async function startServer() {
   app.post('/api/complaints', (req, res) => {
     const contentType = req.headers['content-type'] || '';
     const processSubmission = (file?: Express.Multer.File) => {
+      const submitterRole = resolveRequestRole(req) ?? 'public';
+      if (!canRolePerform(submitterRole, 'file_complaint')) {
+        denyRoleAction(
+          res,
+          submitterRole,
+          'COMPLAINT_SUBMIT_DENIED',
+          'complaint',
+          'MSME manufacturer accounts cannot submit consumer enforcement complaints.'
+        );
+        return;
+      }
+
       let evidenceDataUrl: string | null = null;
       if (file) {
         const validation = validateImageBuffer(file.buffer, file.mimetype, file.size);
@@ -687,7 +878,9 @@ async function startServer() {
       const description = String(req.body.description || '').trim();
       const issueType = String(req.body.issueType || 'overcharging_mrp') as ComplaintIssueType;
       const category = (req.body.category as ProductCategory) || 'packaged_food';
-      const reporterName = String(req.body.reporterName || '').trim() || 'Concerned Consumer';
+      const reporterName =
+        String(req.body.reporterName || '').trim() ||
+        (submitterRole === 'public' ? 'General Public Consumer' : 'Concerned Consumer');
       const reporterContact = String(req.body.reporterContact || '').trim() || 'Not provided';
       const linkedAnalysisId = req.body.linkedAnalysisId
         ? String(req.body.linkedAnalysisId).trim()
@@ -799,11 +992,11 @@ async function startServer() {
         eventId: createId('EVT'),
         timestamp: now,
         actor: reporterName,
-        role: 'inspector',
+        role: submitterRole,
         action: 'COMPLAINT_SUBMITTED',
         target: complaintId,
         outcome: 'success',
-        details: `Consumer complaint filed for "${productName}" in ${location.city}, ${location.state}.`,
+        details: `Consumer complaint filed (${submitterRole}) for "${productName}" in ${location.city}, ${location.state}.`,
       });
       writeStore(store);
 
@@ -826,19 +1019,21 @@ async function startServer() {
 
   // Update consumer complaint status & officer note (Inspector or Maintainer)
   app.post('/api/complaints/:id/status', (req, res) => {
-    const { role, status, resolutionNote, assignedOfficer } = req.body as {
-      role: UserRole;
+    const resolvedRole = resolveRequestRole(req);
+    const { status, resolutionNote, assignedOfficer } = req.body as {
+      role?: UserRole;
       status: ComplaintStatus;
       resolutionNote?: string;
       assignedOfficer?: string;
     };
 
-    if (role !== 'inspector' && role !== 'maintainer') {
-      res.status(401).json({
+    if (!resolvedRole || !canRolePerform(resolvedRole, 'triage_complaint')) {
+      res.status(403).json({
         error: 'Only Legal Metrology Inspectors or Rule Maintainers can triage consumer complaints.',
       });
       return;
     }
+    const role = resolvedRole;
 
     const validStatuses: ComplaintStatus[] = [
       'submitted',
@@ -883,8 +1078,57 @@ async function startServer() {
     res.json({ complaint });
   });
 
-  // Smart notifications endpoints
-  app.get('/api/notifications', (_req, res) => {
+  // Log outbound 1-click Government Portal grievance redirect (NCH / INGRAM or FSSAI Connect)
+  app.post('/api/complaints/govt-handoff', (req, res) => {
+    const submitterRole = resolveRequestRole(req) ?? 'public';
+    const {
+      productName,
+      brandOrSeller,
+      govtPortalName,
+      govtPortalRef,
+      linkedAnalysisId,
+      city,
+      state,
+    } = req.body as {
+      productName?: string;
+      brandOrSeller?: string;
+      govtPortalName?: string;
+      govtPortalRef?: string;
+      linkedAnalysisId?: string | null;
+      city?: string;
+      state?: string;
+    };
+
+    const store = readStore();
+    const now = new Date().toISOString();
+    store.auditEvents.unshift({
+      eventId: createId('EVT'),
+      timestamp: now,
+      actor: submitterRole === 'inspector' ? 'Legal Metrology Inspector' : 'Public Consumer',
+      role: submitterRole,
+      action: 'GOVT_PORTAL_REDIRECT_INITIATED',
+      target: govtPortalRef || linkedAnalysisId || 'NCH-INGRAM',
+      outcome: 'success',
+      details: `Pre-filled grievance dossier prepared & redirected to ${govtPortalName || 'National Consumer Helpline (INGRAM)'} for "${productName || 'Packaged Commodity'}" (${brandOrSeller || 'Seller'}) in ${city || 'India'}, ${state || ''}.`,
+    });
+    writeStore(store);
+
+    res.status(201).json({
+      logged: true,
+      govtPortalRef: govtPortalRef || createId('NCH'),
+      forwardedToGovtAt: now,
+    });
+  });
+
+  // Smart notifications endpoints (Inspector & Maintainer surveillance only)
+  app.get('/api/notifications', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (role && !canRolePerform(role, 'view_monitoring')) {
+      res.status(403).json({
+        error: 'Regional surveillance alerts are restricted to Inspectors and Administrators.',
+      });
+      return;
+    }
     const store = readStore();
     const sorted = [...store.notifications].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -893,6 +1137,13 @@ async function startServer() {
   });
 
   app.post('/api/notifications/:id/read', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (role && !canRolePerform(role, 'view_monitoring')) {
+      res.status(403).json({
+        error: 'Regional surveillance alerts are restricted to Inspectors and Administrators.',
+      });
+      return;
+    }
     const store = readStore();
     const ntf = store.notifications.find((n) => n.notificationId === req.params.id);
     if (!ntf) {
@@ -904,7 +1155,14 @@ async function startServer() {
     res.json({ notification: ntf });
   });
 
-  app.post('/api/notifications/read-all', (_req, res) => {
+  app.post('/api/notifications/read-all', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (role && !canRolePerform(role, 'view_monitoring')) {
+      res.status(403).json({
+        error: 'Regional surveillance alerts are restricted to Inspectors and Administrators.',
+      });
+      return;
+    }
     const store = readStore();
     for (const ntf of store.notifications) {
       ntf.read = true;

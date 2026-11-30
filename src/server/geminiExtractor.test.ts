@@ -91,3 +91,39 @@ test('extractPackageImagesWithGemini throws actionable guidance when custom prod
     if (previousKey) process.env.GEMINI_API_KEY = previousKey;
   }
 });
+
+test('extractPackageImagesWithGemini extracts grounded fields for loaded Open Food Facts dataset product without API key', async () => {
+  const previousKey = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+
+    const context: ProductContext = {
+      productNameHint: 'Parle Parle-G Biscuit',
+      category: 'packaged_food',
+      origin: 'domestic',
+      isWholesale: false,
+      digitalQrInput: JSON.stringify({
+        barcode: '8901719134845',
+        product_name: 'Parle-G Biscuit',
+        brand: 'Parle',
+        net_quantity: '45gm',
+      }),
+    };
+
+    const dummyImages = [
+      { imageId: 'IMG-1', side: 'front' as const, mimeType: 'image/jpeg', base64Data: 'dummy1' },
+      { imageId: 'IMG-2', side: 'back' as const, mimeType: 'image/jpeg', base64Data: 'dummy2' },
+    ];
+
+    const result = await extractPackageImagesWithGemini(dummyImages, context);
+    assert.ok(result);
+    assert.strictEqual(result.perImageOcr.length, 2);
+
+    const nameField = result.mergedFields.find((f) => f.fieldKey === 'product_name');
+    assert.ok(nameField?.rawValue?.includes('Parle-G'));
+    const netQtyField = result.mergedFields.find((f) => f.fieldKey === 'net_quantity');
+    assert.ok(netQtyField?.rawValue?.includes('45gm'));
+  } finally {
+    if (previousKey) process.env.GEMINI_API_KEY = previousKey;
+  }
+});

@@ -1,4 +1,4 @@
-export type UserRole = 'inspector' | 'manufacturer' | 'maintainer';
+export type UserRole = 'inspector' | 'manufacturer' | 'maintainer' | 'public';
 
 export type ProductCategory =
   | 'packaged_food'
@@ -32,7 +32,8 @@ export type DeclarationFieldKey =
   | 'consumer_care'
   | 'fssai_license'
   | 'ingredients'
-  | 'veg_nonveg_mark';
+  | 'veg_nonveg_mark'
+  | 'nutrition_facts';
 
 export type ExtractionStatus = 'present' | 'missing' | 'ambiguous' | 'low_confidence';
 
@@ -64,11 +65,14 @@ export type RuleEvaluationType =
 
 export type RuleSeverity = 'critical' | 'major' | 'advisory';
 
+export type StatutoryFramework = 'LMPC_2011' | 'FSSAI_FSSL_2020';
+
 export interface RuleDefinition {
   ruleId: string;
   versionId: string;
   title: string;
   legalReference: string;
+  statutoryFramework?: StatutoryFramework;
   categoryApplicability: ProductCategory[] | 'all';
   originApplicability: 'all' | 'domestic' | 'imported';
   requiredField: DeclarationFieldKey;
@@ -103,6 +107,7 @@ export interface RuleEvaluationResult {
   ruleId: string;
   title: string;
   legalReference: string;
+  statutoryFramework?: StatutoryFramework;
   severity: RuleSeverity;
   status: ComplianceStatus;
   expected: string;
@@ -133,6 +138,66 @@ export interface QrCrossVerificationResult {
   comparisons: QrComparisonItem[];
 }
 
+export interface NutritionProfile {
+  available: boolean;
+  healthScore: number; // 0 to 100
+  nutriGrade: 'A' | 'B' | 'C' | 'D' | 'E';
+  caloriesKcal: number | null;
+  sugarG: number | null;
+  saturatedFatG: number | null;
+  sodiumMg: number | null;
+  proteinG: number | null;
+  fiberG: number | null;
+  novaGroup: 1 | 2 | 3 | 4 | null;
+  source: 'ocr_panel' | 'openfoodfacts_catalog' | 'ingredient_estimate';
+  alerts: string[];
+}
+
+export interface FssaiLicenseCheck {
+  licenseNumber: string | null;
+  digitCount: number;
+  isValidFormat: boolean;
+  isOriginalPattern: boolean;
+  licenseTier: 'Central License' | 'State License' | 'Basic Registration' | 'Invalid / Unverified';
+  stateCode: string | null;
+  authorityNote: string;
+  placementStatus: 'DEDICATED_FIELD' | 'MISPLACED_IN_INGREDIENTS' | 'MISSING';
+}
+
+export interface TextLegibilityCheck {
+  estimatedFontHeightMm: number;
+  requiredMinFontMm: number;
+  passesLmpcRule8: boolean;
+  boldProductTitleDetected: boolean;
+  note: string;
+}
+
+export interface CompanyStandardComparison {
+  attribute: string;
+  scannedValue: string;
+  companyStandardValue: string;
+  status: 'MATCH' | 'MISMATCH' | 'MISSING';
+}
+
+export interface CompanyStandardMatch {
+  matched: boolean;
+  overallMatchStatus: 'MATCH' | 'PARTIAL_MISMATCH' | 'UNVERIFIED';
+  catalogCode: string | null;
+  catalogProductName: string | null;
+  catalogBrand: string | null;
+  confidencePct: number;
+  summary: string;
+  comparisons: CompanyStandardComparison[];
+}
+
+export interface PublicNotice {
+  noticeId: string;
+  severity: 'critical' | 'warning' | 'info';
+  category: 'compliance' | 'nutrition' | 'authenticity' | 'legibility';
+  title: string;
+  detail: string;
+}
+
 export interface ImageAsset {
   imageId: string;
   side: PackageSideLabel;
@@ -150,6 +215,7 @@ export interface GeoLocation {
   city: string;
   state: string;
   district?: string;
+  locality?: string;
   lat: number;
   lng: number;
   source: 'gps' | 'city_preset' | 'manual';
@@ -187,6 +253,11 @@ export interface AnalysisRecord {
   qrVerification: QrCrossVerificationResult;
   overallStatus: OverallReportStatus;
   summaryCounts: SummaryCounts;
+  nutritionProfile?: NutritionProfile;
+  fssaiVerification?: FssaiLicenseCheck;
+  textLegibility?: TextLegibilityCheck;
+  companyStandardMatch?: CompanyStandardMatch;
+  publicNotices?: PublicNotice[];
 }
 
 export interface AuditEvent {
@@ -238,6 +309,9 @@ export interface ConsumerComplaint {
   reporterContact: string;
   assignedOfficer: string;
   resolutionNote: string | null;
+  govtPortalName?: string;
+  govtPortalRef?: string;
+  forwardedToGovtAt?: string;
 }
 
 export type NotificationType =

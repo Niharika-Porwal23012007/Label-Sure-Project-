@@ -73,6 +73,15 @@ test('inferPackageOrigin and mapOffCategory classify domestic Indian food vs imp
     'packaged_food'
   );
   assert.equal(
+    mapOffCategory(
+      ['en:plant-based-foods-and-beverages', 'en:snacks', 'en:potato-crisps'],
+      'Potato crisps',
+      'food.parquet',
+      'domestic'
+    ),
+    'packaged_food'
+  );
+  assert.equal(
     mapOffCategory(null, null, 'beauty.parquet', 'domestic'),
     'cosmetics'
   );

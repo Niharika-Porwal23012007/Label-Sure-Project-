@@ -3,22 +3,26 @@ import {
   AlertCircle,
   Camera,
   CheckCircle2,
+  ClipboardCopy,
   Compass,
+  ExternalLink,
   FileImage,
+  Landmark,
   Loader2,
   MapPin,
   Search,
-  Send,
   ShieldAlert,
 } from 'lucide-react';
-import {
-  findNearestIndianCity,
-  INDIAN_CITY_PRESETS,
-  presetToGeoLocation,
-} from '../shared/geoPresets';
+import { INDIAN_CITY_PRESETS, presetToGeoLocation } from '../shared/geoPresets';
 import { ISSUE_TYPE_LABELS } from '../shared/monitoringEngine';
+import {
+  buildGovtPortalDossier,
+  getEnrichedAnalysisInsights,
+} from '../shared/productIntelligence';
+import { canRolePerform, getRoleSpec } from '../shared/rolePermissions';
 import { CATEGORY_LABELS } from '../shared/rules';
 import type {
+  AnalysisRecord,
   ComplaintIssueType,
   ComplaintStatus,
   ConsumerComplaint,
@@ -28,14 +32,68 @@ import type {
 } from '../shared/types';
 import { MAX_IMAGE_SIZE_BYTES } from '../shared/validation';
 import { fetchApiJson } from '../utils/api';
+import { detectStandingLocation } from '../utils/geoLocationClient';
 import { WebcamCapturePanel } from './WebcamCapturePanel';
 
 export interface ComplaintPrefill {
   productName?: string;
+  brandOrSeller?: string;
+  printedMrp?: string;
+  fssaiLicense?: string;
+  issueType?: ComplaintIssueType;
   category?: ProductCategory;
   location?: GeoLocation;
   linkedAnalysisId?: string;
   description?: string;
+}
+
+export function buildComplaintPrefillFromAnalysis(analysis: AnalysisRecord): ComplaintPrefill {
+  const insights = getEnrichedAnalysisInsights(analysis);
+  const nameField = analysis.extractedFields.find((f) => f.fieldKey === 'product_name');
+  const mfgField = analysis.extractedFields.find((f) => f.fieldKey === 'manufacturer_details');
+  const mrpField = analysis.extractedFields.find((f) => f.fieldKey === 'mrp');
+  const fssaiField = analysis.extractedFields.find((f) => f.fieldKey === 'fssai_license');
+
+  const mrpMatch = mrpField?.rawValue?.match(/(\d+(?:\.\d{1,2})?)/);
+  const failedRules = analysis.ruleResults.filter(
+    (r) => (r.humanReview ? r.humanReview.decision : r.status) === 'FAIL' || r.status === 'UNVERIFIED'
+  );
+
+  let issueType: ComplaintIssueType = 'missing_mandatory_declaration';
+  if (failedRules.some((r) => r.ruleId.startsWith('FSSAI'))) {
+    issueType = 'misplaced_fssai';
+  } else if (
+    analysis.qrVerification.comparisons.some(
+      (c) => c.field === 'MRP' && c.matchStatus === 'DISCREPANCY'
+    )
+  ) {
+    issueType = 'overcharging_mrp';
+  } else if (failedRules.some((r) => r.ruleId.includes('R2') || r.title.toLowerCase().includes('date'))) {
+    issueType = 'expired_or_tampered_date';
+  }
+
+  const failedSummaries = failedRules
+    .map((r) => `${r.ruleId} (${r.title}): ${r.detected}`)
+    .slice(0, 3)
+    .join('; ');
+
+  return {
+    productName:
+      analysis.productContext.productNameHint || nameField?.rawValue || 'Packaged Commodity',
+    brandOrSeller:
+      mfgField?.rawValue?.split(',')[0]?.trim() ||
+      insights.companyStandardMatch.catalogBrand ||
+      '',
+    printedMrp: mrpMatch ? mrpMatch[1] : '',
+    fssaiLicense: insights.fssaiVerification.licenseNumber || fssaiField?.rawValue || '',
+    issueType,
+    category: analysis.productContext.category,
+    location: analysis.productContext.location,
+    linkedAnalysisId: analysis.analysisId,
+    description: failedSummaries
+      ? `Report ${analysis.analysisId} flagged violations: ${failedSummaries}`
+      : `Reported from verified product inspection ${analysis.analysisId}.`,
+  };
 }
 
 interface ComplaintsViewProps {
@@ -49,11 +107,11 @@ interface ComplaintsViewProps {
 }
 
 const STATUS_LABELS: Record<ComplaintStatus, { label: string; textClass: string }> = {
-  submitted: { label: 'Submitted', textClass: 'text-blue-800' },
-  under_review: { label: 'Under Review', textClass: 'text-amber-800' },
-  escalated: { label: 'Escalated', textClass: 'text-red-700' },
-  resolved: { label: 'Resolved', textClass: 'text-emerald-700' },
-  dismissed: { label: 'Dismissed', textClass: 'text-slate-500' },
+  submitted: { label: 'Submitted', textClass: 'text-blue-700 dark:text-blue-400' },
+  under_review: { label: 'Under Review', textClass: 'text-amber-700 dark:text-amber-400' },
+  escalated: { label: 'Escalated', textClass: 'text-red-700 dark:text-red-400' },
+  resolved: { label: 'Resolved', textClass: 'text-emerald-700 dark:text-emerald-400' },
+  dismissed: { label: 'Dismissed', textClass: 'text-slate-500 dark:text-slate-400' },
 };
 
 export function ComplaintsView({
@@ -73,9 +131,11 @@ export function ComplaintsView({
   const [issueType, setIssueType] = useState<ComplaintIssueType>('overcharging_mrp');
   const [printedMrp, setPrintedMrp] = useState('');
   const [chargedPrice, setChargedPrice] = useState('');
+  const [fssaiLicense, setFssaiLicense] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState<string>(INDIAN_CITY_PRESETS[0].id);
   const [customGpsLocation, setCustomGpsLocation] = useState<GeoLocation | null>(null);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
+  const [gpsStatusMessage, setGpsStatusMessage] = useState<string | null>(null);
   const [reporterName, setReporterName] = useState('');
   const [reporterContact, setReporterContact] = useState('');
   const [description, setDescription] = useState('');
@@ -83,10 +143,16 @@ export function ComplaintsView({
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [showWebcam, setShowWebcam] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitSuccessId, setSubmitSuccessId] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPreparingPortal, setIsPreparingPortal] = useState(false);
+  const [govtHandoffReady, setGovtHandoffReady] = useState<{
+    grievanceCode: string;
+    portalName: string;
+    portalMinistry: string;
+    portalUrl: string;
+    summaryText: string;
+    copiedToClipboard: boolean;
+  } | null>(null);
 
-  // Triage / Tracker state
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ComplaintStatus>('all');
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(
@@ -97,9 +163,37 @@ export function ComplaintsView({
   const [triageError, setTriageError] = useState<string | null>(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
+  // Auto-fetch standing GPS location on mount for Public General User and Inspector
+  useEffect(() => {
+    if (role !== 'public' && role !== 'inspector') return;
+    let active = true;
+    setIsDetectingGps(true);
+    void detectStandingLocation().then((res) => {
+      if (!active) return;
+      if (res.ok && res.location) {
+        setCustomGpsLocation(res.location);
+        const match = INDIAN_CITY_PRESETS.find(
+          (p) => p.city.toLowerCase() === res.location?.city.toLowerCase()
+        );
+        if (match) setSelectedPresetId(match.id);
+        setGpsStatusMessage(null);
+      } else {
+        setGpsStatusMessage(res.reason || 'Using selected city coordinates.');
+      }
+      setIsDetectingGps(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [role]);
+
   useEffect(() => {
     if (!prefill) return;
     if (prefill.productName) setProductName(prefill.productName);
+    if (prefill.brandOrSeller) setBrandOrSeller(prefill.brandOrSeller);
+    if (prefill.printedMrp) setPrintedMrp(prefill.printedMrp);
+    if (prefill.fssaiLicense) setFssaiLicense(prefill.fssaiLicense);
+    if (prefill.issueType) setIssueType(prefill.issueType);
     if (prefill.category) setCategory(prefill.category);
     if (prefill.linkedAnalysisId) setLinkedAnalysisId(prefill.linkedAnalysisId);
     if (prefill.description) setDescription(prefill.description);
@@ -109,11 +203,12 @@ export function ComplaintsView({
       );
       if (matched) {
         setSelectedPresetId(matched.id);
-        setCustomGpsLocation(null);
+        setCustomGpsLocation(prefill.location);
       } else {
         setCustomGpsLocation(prefill.location);
       }
     }
+    setGovtHandoffReady(null);
     onClearPrefill();
   }, [prefill, onClearPrefill]);
 
@@ -138,6 +233,38 @@ export function ComplaintsView({
     }
     return null;
   }, [printedMrp, chargedPrice]);
+
+  const liveDossierPreview = useMemo(
+    () =>
+      buildGovtPortalDossier({
+        productName,
+        brandOrSeller,
+        category,
+        issueType,
+        description,
+        printedMrp,
+        chargedPrice,
+        location: activeLocation,
+        linkedAnalysisId,
+        reporterName,
+        reporterContact,
+        fssaiLicense,
+      }),
+    [
+      productName,
+      brandOrSeller,
+      category,
+      issueType,
+      description,
+      printedMrp,
+      chargedPrice,
+      activeLocation,
+      linkedAnalysisId,
+      reporterName,
+      reporterContact,
+      fssaiLicense,
+    ]
+  );
 
   const filteredComplaints = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -167,86 +294,81 @@ export function ComplaintsView({
     }
   }, [selectedComplaint]);
 
-  function handleDetectGps() {
+  async function handleDetectGps() {
     setSubmitError(null);
-    if (!navigator.geolocation) {
-      setSubmitError('Geolocation is not supported in this browser. Please select a city below.');
-      return;
-    }
+    setGpsStatusMessage(null);
     setIsDetectingGps(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nearest = findNearestIndianCity(pos.coords.latitude, pos.coords.longitude);
-        setSelectedPresetId(nearest.id);
-        setCustomGpsLocation({
-          city: nearest.city,
-          state: nearest.state,
-          district: nearest.district,
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          source: 'gps',
-        });
-        setIsDetectingGps(false);
-      },
-      () => {
-        setSubmitError('Unable to read GPS coordinates; using selected city coordinates instead.');
-        setIsDetectingGps(false);
-      },
-      { timeout: 6000 }
-    );
+    const res = await detectStandingLocation();
+    if (res.ok && res.location) {
+      setCustomGpsLocation(res.location);
+      const match = INDIAN_CITY_PRESETS.find(
+        (p) => p.city.toLowerCase() === res.location?.city.toLowerCase()
+      );
+      if (match) setSelectedPresetId(match.id);
+    } else {
+      setGpsStatusMessage(res.reason || 'Unable to acquire GPS; using selected city coordinates.');
+    }
+    setIsDetectingGps(false);
   }
 
-  async function handleSubmitComplaint(e: React.FormEvent) {
+  async function handlePrepareGovtPortalRedirect(e: React.FormEvent) {
     e.preventDefault();
     setSubmitError(null);
-    setSubmitSuccessId(null);
+    setGovtHandoffReady(null);
 
-    if (!productName.trim() || !brandOrSeller.trim() || !description.trim()) {
-      setSubmitError('Please provide product name, retailer/brand, and a brief issue summary.');
+    if (!productName.trim() || !description.trim()) {
+      setSubmitError(
+        'Please provide the Product Name and Violation Details (or open any inspection report and click File Complaint to auto-fill).'
+      );
       return;
     }
 
-    setIsSubmitting(true);
+    setIsPreparingPortal(true);
     try {
-      const formData = new FormData();
-      formData.append('productName', productName.trim());
-      formData.append('brandOrSeller', brandOrSeller.trim());
-      formData.append('category', category);
-      formData.append('issueType', issueType);
-      formData.append('description', description.trim());
-      formData.append('location', JSON.stringify(activeLocation));
-      if (printedMrp.trim()) formData.append('printedMrp', printedMrp.trim());
-      if (chargedPrice.trim()) formData.append('chargedPrice', chargedPrice.trim());
-      if (reporterName.trim()) formData.append('reporterName', reporterName.trim());
-      if (reporterContact.trim()) formData.append('reporterContact', reporterContact.trim());
-      if (linkedAnalysisId) formData.append('linkedAnalysisId', linkedAnalysisId);
-      if (evidenceFile) formData.append('evidence', evidenceFile, evidenceFile.name);
-
-      const { res, data } = await fetchApiJson<{
-        complaint?: ConsumerComplaint;
-        error?: string;
-      }>('/api/complaints', {
-        method: 'POST',
-        body: formData,
-      });
-      if (!res.ok || !data.complaint) {
-        throw new Error(data.error || 'Failed to register consumer complaint.');
+      const dossier = liveDossierPreview;
+      let copiedToClipboard = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(dossier.summaryText);
+          copiedToClipboard = true;
+        }
+      } catch {
+        copiedToClipboard = false;
       }
 
-      onComplaintCreated(data.complaint);
-      setSubmitSuccessId(data.complaint.complaintId);
-      setSelectedComplaintId(data.complaint.complaintId);
-      setProductName('');
-      setBrandOrSeller('');
-      setPrintedMrp('');
-      setChargedPrice('');
-      setDescription('');
-      setEvidenceFile(null);
-      setLinkedAnalysisId(null);
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to submit complaint.');
+      await fetchApiJson('/api/complaints/govt-handoff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          grievanceCode: dossier.grievanceCode,
+          portalName: dossier.targetPortal.name,
+          portalUrl: dossier.targetPortal.url,
+          productName: productName.trim(),
+          linkedAnalysisId,
+          role,
+        }),
+      }).catch(() => undefined);
+
+      setGovtHandoffReady({
+        grievanceCode: dossier.grievanceCode,
+        portalName: dossier.targetPortal.name,
+        portalMinistry: dossier.targetPortal.ministry,
+        portalUrl: dossier.targetPortal.url,
+        summaryText: dossier.summaryText,
+        copiedToClipboard,
+      });
     } finally {
-      setIsSubmitting(false);
+      setIsPreparingPortal(false);
+    }
+  }
+
+  async function handleCopyDossierAgain() {
+    if (!govtHandoffReady) return;
+    try {
+      await navigator.clipboard?.writeText(govtHandoffReady.summaryText);
+      setGovtHandoffReady((prev) => (prev ? { ...prev, copiedToClipboard: true } : prev));
+    } catch {
+      // Clipboard blocked in current frame
     }
   }
 
@@ -279,347 +401,472 @@ export function ComplaintsView({
     }
   }
 
-  const canTriage = role === 'inspector' || role === 'maintainer';
+  const roleSpec = getRoleSpec(role);
+  const canTriage = canRolePerform(role, 'triage_complaint');
+  // Keep reference to onComplaintCreated for prop contract compatibility
+  void onComplaintCreated;
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
-      {/* Page Title */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-          Consumer Complaints
-        </h1>
-        <div className="text-sm font-mono tabular-nums text-slate-500 whitespace-nowrap">
-          {complaints.length} ticket{complaints.length === 1 ? '' : 's'}
+      {/* Page Header Banner */}
+      <div className="rounded-2xl bg-gradient-to-r from-rose-900 via-indigo-900 to-slate-900 text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-rose-700/40 shadow-sm">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            {roleSpec.complaintsPageCopy.title}
+          </h1>
+          <p className="mt-1 text-sm text-rose-100">
+            Pre-fill your grievance details from product reports and register directly on the official Government of India consumer / food safety portal in one click.
+          </p>
+        </div>
+        <div className="text-sm font-mono tabular-nums text-white bg-white/10 border border-white/15 px-3.5 py-2 rounded-xl whitespace-nowrap shrink-0">
+          {complaints.length} tracked ticket{complaints.length === 1 ? '' : 's'}
         </div>
       </div>
 
-      {/* Main Split: Left Filing Form | Right Ticket Tracker & Triage */}
+      {/* Main Split: Left Pre-Filled Govt Portal Form | Right Escalation & Triage Tracker */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Consumer Filing Form */}
+        {/* Left: Pre-Filled Govt Portal Grievance Box */}
         <form
-          onSubmit={handleSubmitComplaint}
-          className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+          onSubmit={handlePrepareGovtPortalRedirect}
+          className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-slate-900">
-              File a Complaint
-            </h2>
+          <div className="px-6 py-4 bg-gradient-to-r from-rose-50 to-amber-50/70 dark:from-rose-950/45 dark:to-slate-900 border-b border-rose-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Landmark className="w-5 h-5 text-rose-700 dark:text-rose-400 shrink-0" />
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                Pre-Fill &amp; Redirect to Govt Portal
+              </h2>
+            </div>
             {linkedAnalysisId && (
-              <span className="font-mono text-xs text-blue-800">
-                Linked: {linkedAnalysisId}
+              <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
+                {linkedAnalysisId}
               </span>
             )}
           </div>
 
-          <div>
-            <label htmlFor="cmp-product" className="block text-sm font-medium text-slate-800 mb-2">
-              Product Name
-            </label>
-            <input
-              id="cmp-product"
-              type="text"
-              value={productName}
-              onChange={(e) => setProductName(e.target.value)}
-              placeholder="e.g., Classic Salted Potato Chips (120g)"
-              className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="cmp-seller" className="block text-sm font-medium text-slate-800 mb-2">
-              Brand or Seller
-            </label>
-            <input
-              id="cmp-seller"
-              type="text"
-              value={brandOrSeller}
-              onChange={(e) => setBrandOrSeller(e.target.value)}
-              placeholder="e.g., Metro Mart, Vijay Nagar"
-              className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <label htmlFor="cmp-category" className="block text-sm font-medium text-slate-800 mb-2">
-                Category
-              </label>
-              <select
-                id="cmp-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as ProductCategory)}
-                className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg"
-              >
-                {(Object.entries(CATEGORY_LABELS) as Array<[ProductCategory, string]>).map(
-                  ([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  )
-                )}
-              </select>
+          <div className="p-6 space-y-5">
+            {/* Official Destination Banner */}
+            <div className="p-3.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs space-y-1">
+              <div className="font-extrabold text-indigo-950 dark:text-indigo-100">
+                Target Official Portal: {liveDossierPreview.targetPortal.name}
+              </div>
+              <div className="text-indigo-800 dark:text-indigo-300">
+                {liveDossierPreview.targetPortal.ministry} · Helpline:{' '}
+                <span className="font-mono font-bold">{liveDossierPreview.targetPortal.helpline}</span>
+              </div>
             </div>
 
             <div>
-              <label htmlFor="cmp-issue" className="block text-sm font-medium text-slate-800 mb-2">
-                Issue Type
-              </label>
-              <select
-                id="cmp-issue"
-                value={issueType}
-                onChange={(e) => setIssueType(e.target.value as ComplaintIssueType)}
-                className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg"
+              <label
+                htmlFor="cmp-product"
+                className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2"
               >
-                {(Object.entries(ISSUE_TYPE_LABELS) as Array<[ComplaintIssueType, string]>).map(
-                  ([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  )
-                )}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="cmp-mrp" className="block text-sm font-medium text-slate-800 mb-2">
-                Printed MRP (₹)
+                Product Name
               </label>
               <input
-                id="cmp-mrp"
-                type="number"
-                step="0.01"
-                min="0"
-                value={printedMrp}
-                onChange={(e) => setPrintedMrp(e.target.value)}
-                placeholder="40.00"
-                className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums bg-white border border-slate-300 rounded-lg"
+                id="cmp-product"
+                type="text"
+                value={productName}
+                onChange={(e) => setProductName(e.target.value)}
+                placeholder="e.g., Classic Salted Potato Chips (120g)"
+                className="w-full px-3.5 py-2.5 text-base font-bold bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600"
               />
             </div>
+
             <div>
-              <label htmlFor="cmp-charged" className="block text-sm font-medium text-slate-800 mb-2">
-                Charged Price (₹)
+              <label
+                htmlFor="cmp-seller"
+                className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2"
+              >
+                Brand, Manufacturer or Retailer
               </label>
               <input
-                id="cmp-charged"
-                type="number"
-                step="0.01"
-                min="0"
-                value={chargedPrice}
-                onChange={(e) => setChargedPrice(e.target.value)}
-                placeholder="55.00"
-                className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums bg-white border border-slate-300 rounded-lg"
+                id="cmp-seller"
+                type="text"
+                value={brandOrSeller}
+                onChange={(e) => setBrandOrSeller(e.target.value)}
+                placeholder="e.g., ABC Foods Pvt. Ltd. / Retail Mart"
+                className="w-full px-3.5 py-2.5 text-base bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600"
               />
             </div>
-          </div>
 
-          {liveOvercharge !== null && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-900 flex items-center gap-2.5">
-              <ShieldAlert className="w-5 h-5 text-red-600 shrink-0" />
-              <span>
-                Overcharge: <strong className="font-mono tabular-nums">₹{liveOvercharge.toFixed(2)}</strong> above MRP
-              </span>
-            </div>
-          )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="cmp-category"
+                  className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2"
+                >
+                  Category
+                </label>
+                <select
+                  id="cmp-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as ProductCategory)}
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                >
+                  {(Object.entries(CATEGORY_LABELS) as Array<[ProductCategory, string]>).map(
+                    ([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
 
-          {/* Geo-Tag Location */}
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <label htmlFor="cmp-city" className="text-sm font-medium text-slate-800">
-                Location
-              </label>
-              <button
-                type="button"
-                onClick={handleDetectGps}
-                disabled={isDetectingGps}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-800 hover:underline whitespace-nowrap shrink-0"
-              >
-                <Compass className="w-4 h-4" />
-                <span>{isDetectingGps ? 'Detecting...' : 'Detect GPS'}</span>
-              </button>
+              <div>
+                <label
+                  htmlFor="cmp-issue"
+                  className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2"
+                >
+                  Issue Type
+                </label>
+                <select
+                  id="cmp-issue"
+                  value={issueType}
+                  onChange={(e) => setIssueType(e.target.value as ComplaintIssueType)}
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                >
+                  {(Object.entries(ISSUE_TYPE_LABELS) as Array<[ComplaintIssueType, string]>).map(
+                    ([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
             </div>
-            <select
-              id="cmp-city"
-              value={selectedPresetId}
-              onChange={(e) => {
-                setSelectedPresetId(e.target.value);
-                setCustomGpsLocation(null);
-              }}
-              className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg"
-            >
-              {INDIAN_CITY_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.city}, {p.state}
-                </option>
-              ))}
-            </select>
-            {customGpsLocation && (
-              <p className="mt-1.5 text-sm font-mono tabular-nums text-emerald-700">
-                GPS: {customGpsLocation.lat.toFixed(4)}°N, {customGpsLocation.lng.toFixed(4)}°E
-              </p>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label
+                  htmlFor="cmp-mrp"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  Printed MRP (₹)
+                </label>
+                <input
+                  id="cmp-mrp"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={printedMrp}
+                  onChange={(e) => setPrintedMrp(e.target.value)}
+                  placeholder="40.00"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="cmp-charged"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  Charged (₹)
+                </label>
+                <input
+                  id="cmp-charged"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={chargedPrice}
+                  onChange={(e) => setChargedPrice(e.target.value)}
+                  placeholder="55.00"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="cmp-fssai"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  FSSAI No.
+                </label>
+                <input
+                  id="cmp-fssai"
+                  type="text"
+                  value={fssaiLicense}
+                  onChange={(e) => setFssaiLicense(e.target.value)}
+                  placeholder="14-digit"
+                  className="w-full px-3 py-2 text-sm font-mono bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+            </div>
+
+            {liveOvercharge !== null && (
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-sm text-red-900 dark:text-red-200 flex items-center gap-2.5">
+                <ShieldAlert className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
+                <span>
+                  Overcharge:{' '}
+                  <strong className="font-mono tabular-nums">₹{liveOvercharge.toFixed(2)}</strong> above MRP
+                </span>
+              </div>
             )}
-          </div>
 
-          <div>
-            <label htmlFor="cmp-description" className="block text-sm font-medium text-slate-800 mb-2">
-              Details
-            </label>
-            <textarea
-              id="cmp-description"
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe the violation..."
-              className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Live Standing GPS Geo-Tag */}
             <div>
-              <label htmlFor="cmp-reporter" className="block text-sm font-medium text-slate-800 mb-2">
-                Your Name (Optional)
-              </label>
-              <input
-                id="cmp-reporter"
-                type="text"
-                value={reporterName}
-                onChange={(e) => setReporterName(e.target.value)}
-                placeholder="Name"
-                className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div>
-              <label htmlFor="cmp-contact" className="block text-sm font-medium text-slate-800 mb-2">
-                Phone / Email (Optional)
-              </label>
-              <input
-                id="cmp-contact"
-                type="text"
-                value={reporterContact}
-                onChange={(e) => setReporterContact(e.target.value)}
-                placeholder="Contact"
-                className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg"
-              />
-            </div>
-          </div>
-
-          {/* Optional Evidence Photo */}
-          <div className="space-y-3">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                if (file.size > MAX_IMAGE_SIZE_BYTES) {
-                  setSubmitError('Evidence image exceeds 10 MB limit.');
-                  return;
-                }
-                setEvidenceFile(file);
-                setSubmitError(null);
-              }}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <label
+                  htmlFor="cmp-city"
+                  className="text-sm font-semibold text-slate-800 dark:text-slate-200"
+                >
+                  Standing GPS Location
+                </label>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  onClick={() => void handleDetectGps()}
+                  disabled={isDetectingGps}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
                 >
-                  <FileImage className="w-4 h-4" />
-                  <span>{evidenceFile ? 'Change Photo' : 'Attach Photo'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowWebcam((v) => !v)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Camera className="w-4 h-4" />
-                  <span>{showWebcam ? 'Hide Camera' : 'Live Camera'}</span>
+                  <Compass className="w-4 h-4" />
+                  <span>{isDetectingGps ? 'Fetching GPS...' : 'Refresh Standing GPS'}</span>
                 </button>
               </div>
-              {evidenceFile && (
-                <span className="text-sm text-slate-600 truncate max-w-[200px]">
-                  {evidenceFile.name}
-                </span>
-              )}
+              <select
+                id="cmp-city"
+                value={selectedPresetId}
+                onChange={(e) => {
+                  setSelectedPresetId(e.target.value);
+                  setCustomGpsLocation(null);
+                  setGpsStatusMessage(null);
+                }}
+                className="w-full px-3.5 py-2.5 text-base bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+              >
+                {INDIAN_CITY_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.city}, {p.state}
+                  </option>
+                ))}
+              </select>
+              {customGpsLocation ? (
+                <div
+                  data-testid="standing-gps-status"
+                  className="mt-2 p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200"
+                >
+                  <div className="font-bold">
+                    Live Standing GPS:{' '}
+                    {customGpsLocation.locality ? `${customGpsLocation.locality}, ` : ''}
+                    {customGpsLocation.city}, {customGpsLocation.state}
+                  </div>
+                  <div className="font-mono tabular-nums mt-0.5">
+                    {customGpsLocation.lat.toFixed(4)}°N, {customGpsLocation.lng.toFixed(4)}°E
+                  </div>
+                </div>
+              ) : gpsStatusMessage ? (
+                <p
+                  data-testid="standing-gps-status"
+                  className="mt-1.5 text-xs text-slate-600 dark:text-slate-400"
+                >
+                  {gpsStatusMessage}
+                </p>
+              ) : null}
             </div>
-            {showWebcam && (
-              <WebcamCapturePanel
-                maxRemaining={1}
-                showSideSelector={false}
-                captureButtonLabel="Capture Photo"
-                onCapture={(file) => {
+
+            <div>
+              <label
+                htmlFor="cmp-description"
+                className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2"
+              >
+                Violation &amp; Grievance Summary
+              </label>
+              <textarea
+                id="cmp-description"
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Extracted automatically from inspection report, or type violation details..."
+                className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="cmp-reporter"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  Your Name (Optional)
+                </label>
+                <input
+                  id="cmp-reporter"
+                  type="text"
+                  value={reporterName}
+                  onChange={(e) => setReporterName(e.target.value)}
+                  placeholder="Name"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="cmp-contact"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  Phone / Email (Optional)
+                </label>
+                <input
+                  id="cmp-contact"
+                  type="text"
+                  value={reporterContact}
+                  onChange={(e) => setReporterContact(e.target.value)}
+                  placeholder="Contact"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+            </div>
+
+            {/* Optional Supporting Photo for Government Attachment */}
+            <div className="space-y-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+                    setSubmitError('Evidence image exceeds 10 MB limit.');
+                    return;
+                  }
                   setEvidenceFile(file);
-                  setShowWebcam(false);
                   setSubmitError(null);
                 }}
-                onClose={() => setShowWebcam(false)}
               />
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <FileImage className="w-4 h-4" />
+                    <span>{evidenceFile ? 'Change Photo' : 'Attach Proof Photo'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowWebcam((v) => !v)}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>{showWebcam ? 'Hide Camera' : 'Live Camera'}</span>
+                  </button>
+                </div>
+                {evidenceFile && (
+                  <span className="text-xs text-slate-600 dark:text-slate-400 truncate max-w-[180px]">
+                    {evidenceFile.name}
+                  </span>
+                )}
+              </div>
+              {showWebcam && (
+                <WebcamCapturePanel
+                  maxRemaining={1}
+                  showSideSelector={false}
+                  captureButtonLabel="Capture Photo"
+                  onCapture={(file) => {
+                    setEvidenceFile(file);
+                    setShowWebcam(false);
+                    setSubmitError(null);
+                  }}
+                  onClose={() => setShowWebcam(false)}
+                />
+              )}
+            </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 flex items-start gap-2.5 text-sm text-red-900 dark:text-red-200"
+              >
+                <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                <span>{submitError}</span>
+              </div>
             )}
+
+            {/* 1-Click Prepare & Redirect Confirmation + Direct Official Portal Link */}
+            {govtHandoffReady && (
+              <div
+                role="status"
+                data-testid="govt-handoff-ready"
+                className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border-2 border-emerald-300 dark:border-emerald-800 space-y-3"
+              >
+                <div className="flex items-start gap-2.5 text-sm text-emerald-950 dark:text-emerald-100">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-extrabold">
+                      Pre-Filled Dossier Ready ({govtHandoffReady.grievanceCode})
+                    </div>
+                    <div className="text-xs opacity-90 mt-0.5">
+                      {govtHandoffReady.copiedToClipboard
+                        ? 'Copied to clipboard! Paste directly into the grievance description box on the official government website.'
+                        : 'Summary generated below. Copy and paste directly on the official government website.'}
+                    </div>
+                  </div>
+                </div>
+
+                <pre className="text-[11px] font-mono bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 border border-emerald-200 dark:border-emerald-900 rounded-lg p-3 whitespace-pre-wrap max-h-44 overflow-y-auto">
+                  {govtHandoffReady.summaryText}
+                </pre>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={govtHandoffReady.portalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="govt-portal-link"
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 rounded-xl shadow-xs transition-colors whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>Open Official {govtHandoffReady.portalName.split('(')[0].trim()}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDossierAgain()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 rounded-xl hover:bg-emerald-100/60"
+                  >
+                    <ClipboardCopy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isPreparingPortal}
+              data-testid="govt-portal-redirect-btn"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-base font-bold text-white bg-gradient-to-r from-rose-700 via-red-700 to-indigo-700 hover:from-rose-600 hover:to-indigo-600 rounded-xl transition-colors disabled:opacity-60 shadow-sm"
+            >
+              {isPreparingPortal ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Preparing Govt Grievance Dossier...</span>
+                </>
+              ) : (
+                <>
+                  <Landmark className="w-5 h-5" />
+                  <span>1-Click Pre-Fill &amp; Redirect to Govt Portal</span>
+                </>
+              )}
+            </button>
           </div>
-
-          {submitError && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2.5 text-sm text-red-900"
-            >
-              <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-              <span>{submitError}</span>
-            </div>
-          )}
-
-          {submitSuccessId && (
-            <div
-              role="status"
-              className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-sm text-emerald-900"
-            >
-              <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-              <span>
-                Ticket <strong className="font-mono">{submitSuccessId}</strong> submitted.
-              </span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-base font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors disabled:opacity-60"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>Submitting...</span>
-              </>
-            ) : (
-              <>
-                <Send className="w-5 h-5" />
-                <span>Submit Complaint</span>
-              </>
-            )}
-          </button>
         </form>
 
-        {/* Ticket Tracker + Inspector Triage */}
+        {/* Right: Tracked Enforcement Cases & Escalations */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Search & Status Filter */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xs">
             <div className="space-y-3">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-indigo-500 dark:text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   aria-label="Search complaint tickets"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search ticket ID, product, or city..."
-                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-700"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-blue-600"
                 />
               </div>
-              <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto max-w-full">
+              <div className="inline-flex items-center gap-1 p-1 bg-indigo-50/80 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 rounded-xl overflow-x-auto max-w-full">
                 {(
                   [
                     ['all', 'All'],
@@ -633,10 +880,10 @@ export function ComplaintsView({
                     key={key}
                     type="button"
                     onClick={() => setStatusFilter(key)}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       statusFilter === key
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {label}
@@ -646,11 +893,11 @@ export function ComplaintsView({
             </div>
 
             {filteredComplaints.length === 0 ? (
-              <div className="py-12 text-center text-base text-slate-500">
+              <div className="py-12 text-center text-base text-slate-500 dark:text-slate-400">
                 No complaints match your filter.
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 border-t border-slate-200">
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
                 {filteredComplaints.map((c) => {
                   const isSelected = selectedComplaint?.complaintId === c.complaintId;
                   const st = STATUS_LABELS[c.status];
@@ -660,20 +907,24 @@ export function ComplaintsView({
                       type="button"
                       onClick={() => setSelectedComplaintId(c.complaintId)}
                       className={`w-full text-left py-4 px-3 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                        isSelected ? 'bg-slate-50' : 'hover:bg-slate-50/60'
+                        isSelected
+                          ? 'bg-indigo-50/60 dark:bg-indigo-950/30'
+                          : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono text-sm font-semibold text-slate-700 shrink-0">
+                          <span className="font-mono text-sm font-semibold text-indigo-700 dark:text-indigo-400 shrink-0">
                             {c.complaintId}
                           </span>
-                          <span aria-hidden="true" className="text-slate-300 shrink-0">·</span>
-                          <span className="text-base font-semibold text-slate-900 truncate">
+                          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 shrink-0">
+                            ·
+                          </span>
+                          <span className="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate">
                             {c.productName}
                           </span>
                         </div>
-                        <div className="text-sm text-slate-600 flex flex-wrap items-center gap-2">
+                        <div className="text-sm text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-2">
                           <span>{c.brandOrSeller}</span>
                           <span aria-hidden="true">·</span>
                           <span className="inline-flex items-center gap-1">
@@ -689,18 +940,18 @@ export function ComplaintsView({
                         <span
                           className={`font-mono text-xs font-semibold ${
                             c.severity === 'critical'
-                              ? 'text-red-700'
+                              ? 'text-red-700 dark:text-red-400'
                               : c.severity === 'high'
-                                ? 'text-amber-700'
-                                : 'text-slate-600'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-slate-600 dark:text-slate-400'
                           }`}
                         >
                           {c.severity.toUpperCase()}
                         </span>
-                        <span aria-hidden="true" className="text-slate-300">·</span>
-                        <span className={`font-semibold text-sm ${st.textClass}`}>
-                          {st.label}
+                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                          ·
                         </span>
+                        <span className={`font-semibold text-sm ${st.textClass}`}>{st.label}</span>
                       </div>
                     </button>
                   );
@@ -709,150 +960,169 @@ export function ComplaintsView({
             )}
           </div>
 
-          {/* Selected Complaint Details & Triage Panel */}
           {selectedComplaint && (
-            <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <div className="text-sm font-mono text-slate-500">
-                    {selectedComplaint.complaintId} · {new Date(selectedComplaint.createdAt).toLocaleString()}
+                  <div className="text-sm font-mono text-slate-500 dark:text-slate-400">
+                    {selectedComplaint.complaintId} ·{' '}
+                    {new Date(selectedComplaint.createdAt).toLocaleString()}
                   </div>
-                  <h3 className="mt-1 text-xl font-bold text-slate-900">
+                  <h3 className="mt-1 text-xl font-extrabold text-slate-900 dark:text-slate-100">
                     {selectedComplaint.productName}
                   </h3>
-                  <p className="mt-0.5 text-sm text-slate-600">
-                    {selectedComplaint.brandOrSeller} · {selectedComplaint.location.city}, {selectedComplaint.location.state}
+                  <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+                    {selectedComplaint.brandOrSeller} · {selectedComplaint.location.city},{' '}
+                    {selectedComplaint.location.state}
                   </p>
                 </div>
                 <div className="text-right text-sm">
                   <div className={`font-semibold ${STATUS_LABELS[selectedComplaint.status].textClass}`}>
                     {STATUS_LABELS[selectedComplaint.status].label}
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {selectedComplaint.assignedOfficer}
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4 border-y border-slate-200 text-sm">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4 border-y border-slate-200 dark:border-slate-800 text-sm">
                 <div>
-                  <span className="text-slate-500 block text-xs">Issue Type</span>
-                  <span className="font-medium text-slate-900">
+                  <span className="text-slate-500 dark:text-slate-400 block text-xs">Issue Type</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">
                     {ISSUE_TYPE_LABELS[selectedComplaint.issueType]}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-xs">Printed MRP</span>
-                  <span className="font-mono tabular-nums font-semibold text-slate-900">
+                  <span className="text-slate-500 dark:text-slate-400 block text-xs">Printed MRP</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {selectedComplaint.printedMrp !== null
                       ? `₹${selectedComplaint.printedMrp.toFixed(2)}`
                       : 'N/A'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-xs">Charged Price</span>
-                  <span className="font-mono tabular-nums font-semibold text-slate-900">
+                  <span className="text-slate-500 dark:text-slate-400 block text-xs">Charged Price</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {selectedComplaint.chargedPrice !== null
                       ? `₹${selectedComplaint.chargedPrice.toFixed(2)}`
                       : 'N/A'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-xs">Reporter</span>
-                  <span className="font-medium text-slate-900">
+                  <span className="text-slate-500 dark:text-slate-400 block text-xs">Reporter</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">
                     {selectedComplaint.reporterName}
                   </span>
                 </div>
               </div>
 
-              <p className="text-sm text-slate-800 leading-relaxed">
+              <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
                 {selectedComplaint.description}
               </p>
 
               {selectedComplaint.evidenceDataUrl && (
                 <div>
-                  <span className="block text-xs font-semibold text-slate-600 mb-2">
+                  <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">
                     Evidence Photo
                   </span>
                   <img
                     src={selectedComplaint.evidenceDataUrl}
                     alt={`Evidence for ${selectedComplaint.complaintId}`}
-                    className="max-h-64 rounded-lg border border-slate-200 object-contain bg-slate-50"
+                    className="max-h-64 rounded-xl border border-slate-200 dark:border-slate-700 object-contain bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
               )}
 
               {selectedComplaint.resolutionNote && (
-                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-800">
-                  <span className="font-semibold text-slate-900">Action Note: </span>
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-800 dark:text-slate-200">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    Action Note:{' '}
+                  </span>
                   {selectedComplaint.resolutionNote}
                 </div>
               )}
 
-              {/* Inspector / Maintainer Triage Controls */}
-              <form onSubmit={handleUpdateStatus} className="pt-4 border-t border-slate-200 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-slate-900">
-                    Update Status
-                  </h4>
-                  {!canTriage && (
-                    <span className="text-xs text-slate-500">
-                      Inspector or Admin role required.
-                    </span>
+              {canTriage ? (
+                <form
+                  onSubmit={handleUpdateStatus}
+                  className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      Update Enforcement Status
+                    </h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label htmlFor="triage-status" className="sr-only">
+                        Ticket Status
+                      </label>
+                      <select
+                        id="triage-status"
+                        value={triageStatus}
+                        onChange={(e) => setTriageStatus(e.target.value as ComplaintStatus)}
+                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                      >
+                        <option value="submitted">Submitted</option>
+                        <option value="under_review">Under Review</option>
+                        <option value="escalated">Escalated</option>
+                        <option value="resolved">Resolved</option>
+                        <option value="dismissed">Dismissed</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="triage-note" className="sr-only">
+                        Resolution or Inspection Note
+                      </label>
+                      <input
+                        id="triage-note"
+                        type="text"
+                        value={triageNote}
+                        onChange={(e) => setTriageNote(e.target.value)}
+                        placeholder="Enter action or resolution note..."
+                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  {triageError && (
+                    <p className="text-sm text-red-700 dark:text-red-400">{triageError}</p>
                   )}
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label htmlFor="triage-status" className="sr-only">
-                      Ticket Status
-                    </label>
-                    <select
-                      id="triage-status"
-                      disabled={!canTriage}
-                      value={triageStatus}
-                      onChange={(e) => setTriageStatus(e.target.value as ComplaintStatus)}
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-100"
-                    >
-                      <option value="submitted">Submitted</option>
-                      <option value="under_review">Under Review</option>
-                      <option value="escalated">Escalated</option>
-                      <option value="resolved">Resolved</option>
-                      <option value="dismissed">Dismissed</option>
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="triage-note" className="sr-only">
-                      Resolution or Inspection Note
-                    </label>
-                    <input
-                      id="triage-note"
-                      type="text"
-                      disabled={!canTriage}
-                      value={triageNote}
-                      onChange={(e) => setTriageNote(e.target.value)}
-                      placeholder="Enter action or resolution note..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-100"
-                    />
-                  </div>
-                </div>
-
-                {triageError && (
-                  <p className="text-sm text-red-700">{triageError}</p>
-                )}
-
-                {canTriage && (
                   <div className="flex justify-end">
                     <button
                       type="submit"
                       disabled={isUpdatingStatus}
-                      className="px-5 py-2.5 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors disabled:opacity-60"
+                      className="px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 rounded-xl transition-colors disabled:opacity-60"
                     >
                       {isUpdatingStatus ? 'Saving...' : 'Save Status'}
                     </button>
                   </div>
-                )}
-              </form>
+                </form>
+              ) : (
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                  <div className="p-4 rounded-xl bg-violet-50/70 dark:bg-violet-950/35 border border-violet-200 dark:border-violet-900/60 space-y-1.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-violet-950 dark:text-violet-200">
+                        Officer Investigation Status (Read-Only)
+                      </span>
+                      <span className={`font-semibold ${STATUS_LABELS[selectedComplaint.status].textClass}`}>
+                        {STATUS_LABELS[selectedComplaint.status].label}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-slate-300">
+                      Assigned Desk: <span className="font-medium">{selectedComplaint.assignedOfficer}</span>
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {selectedComplaint.resolutionNote
+                        ? selectedComplaint.resolutionNote
+                        : 'Pending verification and triage by a Legal Metrology Inspector or Administrator.'}
+                    </p>
+                  </div>
+                </div>
+              )}
             </section>
           )}
         </div>

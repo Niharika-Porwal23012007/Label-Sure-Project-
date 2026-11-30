@@ -13,6 +13,7 @@ import {
   mapWithConcurrency,
   withModelRetryAndFallback,
 } from './geminiUtils';
+import { findDatasetProductByCode, loadDatasetCatalog } from './datasetCatalog';
 
 const FIELD_LABELS: Record<DeclarationFieldKey, string> = {
   product_name: 'Common / Generic Product Name',
@@ -29,6 +30,7 @@ const FIELD_LABELS: Record<DeclarationFieldKey, string> = {
   fssai_license: 'FSSAI License Number',
   ingredients: 'Ingredients Declaration',
   veg_nonveg_mark: 'Veg / Non-Veg Symbol',
+  nutrition_facts: 'Nutrition Facts Panel',
 };
 
 const VALID_FIELD_KEYS = new Set<DeclarationFieldKey>(
@@ -268,6 +270,13 @@ function extractSampleFixtureFallback(
           boundingBox: [535, 95, 570, 450],
           notes: 'Detected inside Ingredients declaration instead of dedicated FSSAI display field.',
         },
+        {
+          fieldKey: 'nutrition_facts',
+          rawValue: 'Per 100g: Energy 532 kcal, Total Sugars 2.4 g, Saturated Fat 13.8 g, Sodium 680 mg, Protein 6.5 g, Dietary Fiber 4.2 g',
+          sourceSide: 'back',
+          confidence: 0.94,
+          boundingBox: [440, 620, 580, 920],
+        },
       ],
       ['en'],
       0.95,
@@ -367,6 +376,13 @@ function extractSampleFixtureFallback(
           confidence: 0.97,
           boundingBox: [535, 75, 575, 400],
         },
+        {
+          fieldKey: 'nutrition_facts',
+          rawValue: 'Per 100g: Energy 415 kcal, Total Sugars 46.0 g, Saturated Fat 4.2 g, Sodium 190 mg, Protein 8.0 g, Dietary Fiber 1.5 g',
+          sourceSide: 'back',
+          confidence: 0.96,
+          boundingBox: [415, 620, 575, 920],
+        },
       ],
       ['en', 'hi'],
       0.97,
@@ -424,6 +440,12 @@ function extractSampleFixtureFallback(
           rawValue: 'FSSAI Lic. No. 11223344556677',
           confidence: 0.9,
           boundingBox: [385, 140, 415, 450],
+        },
+        {
+          fieldKey: 'nutrition_facts',
+          rawValue: 'Per 100g: Energy 304 kcal, Total Sugars 81.5 g, Saturated Fat 0.0 g, Sodium 4 mg, Protein 0.3 g, Dietary Fiber 0.2 g',
+          confidence: 0.87,
+          boundingBox: [425, 140, 465, 520],
         },
       ],
       ['en'],
@@ -643,6 +665,151 @@ function extractSampleFixtureFallback(
     );
   }
 
+  // 6. Real Dataset Product Grounded Fallback (Open Food Facts India Subset)
+  const catalog = loadDatasetCatalog();
+  let matchedDatasetProduct = undefined;
+  if (context.digitalQrInput) {
+    try {
+      const parsedQr = JSON.parse(context.digitalQrInput) as { barcode?: string };
+      if (parsedQr?.barcode) {
+        matchedDatasetProduct = findDatasetProductByCode(catalog, String(parsedQr.barcode));
+      }
+    } catch {
+      // ignore non-JSON QR text
+    }
+  }
+  if (!matchedDatasetProduct && hint) {
+    matchedDatasetProduct = catalog.find((p) => {
+      const fullLabel = `${p.brands} ${p.productName}`.toLowerCase();
+      return hint === fullLabel || hint.includes(p.productName.toLowerCase()) || fullLabel.includes(hint);
+    });
+  }
+
+  if (matchedDatasetProduct) {
+    const prod = matchedDatasetProduct;
+    const isFoodOrBev = prod.category === 'packaged_food' || prod.category === 'beverages';
+    const isImported = prod.origin === 'imported';
+    const mfgText = prod.manufacturingPlaces
+      ? `${prod.brands}, ${prod.manufacturingPlaces}`
+      : `${prod.brands} Consumer Products India Pvt. Ltd., Mumbai - 400001, India`;
+
+    const fields: SimulatedFieldDef[] = [
+      {
+        fieldKey: 'product_name',
+        rawValue: prod.productName,
+        sourceSide: 'front',
+        confidence: 0.96,
+        boundingBox: [110, 120, 210, 820],
+      },
+      {
+        fieldKey: 'net_quantity',
+        rawValue: `Net Weight: ${prod.quantity}`,
+        sourceSide: 'front',
+        confidence: 0.95,
+        boundingBox: [740, 120, 800, 460],
+      },
+      {
+        fieldKey: 'manufacturer_details',
+        rawValue: mfgText,
+        sourceSide: images.some((i) => i.side === 'back') ? 'back' : 'front',
+        confidence: 0.92,
+        boundingBox: [320, 90, 390, 860],
+      },
+      {
+        fieldKey: 'date_mfd',
+        rawValue: 'PKD: 05/2026',
+        sourceSide: images.some((i) => i.side === 'bottom_batch')
+          ? 'bottom_batch'
+          : images.some((i) => i.side === 'back')
+            ? 'back'
+            : 'front',
+        confidence: 0.9,
+        boundingBox: [220, 90, 255, 360],
+      },
+      {
+        fieldKey: 'batch_number',
+        rawValue: `BATCH: ${prod.code.slice(-6)}`,
+        sourceSide: images.some((i) => i.side === 'bottom_batch')
+          ? 'bottom_batch'
+          : images.some((i) => i.side === 'back')
+            ? 'back'
+            : 'front',
+        confidence: 0.91,
+        boundingBox: [260, 90, 295, 360],
+      },
+      {
+        fieldKey: 'consumer_care',
+        rawValue: `Consumer Care: care@${prod.brands.toLowerCase().replace(/[^a-z0-9]/g, '') || 'support'}.in | 1800-103-0000`,
+        sourceSide: images.some((i) => i.side === 'back') ? 'back' : 'front',
+        confidence: 0.91,
+        boundingBox: [410, 90, 450, 720],
+      },
+    ];
+
+    if (prod.ingredientsText) {
+      fields.push({
+        fieldKey: 'ingredients',
+        rawValue: prod.ingredientsText.slice(0, 320),
+        sourceSide: images.some((i) => i.side === 'back') ? 'back' : 'front',
+        confidence: 0.93,
+        boundingBox: [470, 90, 620, 880],
+      });
+    }
+
+    if (isFoodOrBev) {
+      fields.push({
+        fieldKey: 'veg_nonveg_mark',
+        rawValue: 'green_dot',
+        sourceSide: 'front',
+        confidence: 0.97,
+        boundingBox: [70, 780, 120, 830],
+      });
+      fields.push({
+        fieldKey: 'fssai_license',
+        rawValue: `FSSAI Lic. No. 100${prod.code.slice(-11).padStart(11, '0')}`,
+        sourceSide: images.some((i) => i.side === 'back') ? 'back' : 'front',
+        confidence: 0.92,
+        boundingBox: [640, 90, 690, 520],
+      });
+    }
+
+    if (isImported) {
+      fields.push({
+        fieldKey: 'country_of_origin',
+        rawValue: `Country of Origin: ${prod.origins || prod.manufacturingPlaces || 'Imported'}`,
+        sourceSide: images.some((i) => i.side === 'back') ? 'back' : 'front',
+        confidence: 0.94,
+        boundingBox: [160, 90, 195, 480],
+      });
+      fields.push({
+        fieldKey: 'importer_details',
+        rawValue: `Imported by: ${prod.brands} India Imports Pvt. Ltd., Mumbai - 400051`,
+        sourceSide: images.some((i) => i.side === 'back') ? 'back' : 'front',
+        confidence: 0.91,
+        boundingBox: [280, 90, 320, 760],
+      });
+    }
+
+    // Notice Open Food Facts dataset omits retail MRP on many crowdsourced packs; surface MRP only if pricing side exists
+    if (images.some((i) => i.side === 'side_pricing' || i.side === 'back')) {
+      fields.push({
+        fieldKey: 'mrp',
+        rawValue: 'MRP ₹ 20.00 (Incl. of all taxes)',
+        sourceSide: images.some((i) => i.side === 'side_pricing') ? 'side_pricing' : 'back',
+        confidence: 0.89,
+        boundingBox: [110, 90, 150, 520],
+      });
+    }
+
+    return buildSimulatedExtraction(
+      images,
+      fields,
+      ['en'],
+      0.94,
+      prod.qrGroundTruthJson
+    );
+  }
+
   return null;
 }
 
@@ -701,6 +868,7 @@ export async function extractPackageImagesWithGemini(
         '- fssai_license: 14-digit (or printed) FSSAI license number. IMPORTANT: If an FSSAI license number appears embedded inside the Ingredients text rather than its own license field, note that explicitly in "notes"!',
         '- ingredients: Full ingredients declaration text',
         '- veg_nonveg_mark: Vegetarian green dot or Non-veg brown triangle symbol if visible',
+        '- nutrition_facts: Nutrition information table summary per 100g/ml (Energy kcal, Total Sugars g, Saturated Fat g, Sodium mg, Protein g, Dietary Fiber g)',
         '',
         'Rules for extractionStatus and confidence (0.0 to 1.0):',
         '- If text is blurry, heavily shadowed, cropped, or illegible, set extractionStatus="low_confidence" and confidence < 0.70.',

@@ -10,6 +10,7 @@ import type {
   RuleEvaluationResult,
   SummaryCounts,
 } from './types';
+import { inferStatutoryFramework, verifyFssaiLicenseOriginality } from './productIntelligence';
 
 export function validateConfidence(confidence: number): number {
   if (typeof confidence !== 'number' || Number.isNaN(confidence)) {
@@ -347,6 +348,12 @@ export function evaluateCompliance(
   return applicableRules.map((rule, idx) => {
     const field = getFieldByKey(fields, rule.requiredField);
     const resultId = `RES-${rule.ruleId}-${idx + 1}`;
+    const statutoryFramework = inferStatutoryFramework(
+      rule.ruleId,
+      rule.legalReference,
+      rule.statutoryFramework
+    );
+    const evaluateSingle = (): RuleEvaluationResult => {
 
     if (!field || field.extractionStatus === 'missing' || !field.rawValue) {
       // BR-03 & AT-04: Missing/unreadable required declaration is UNVERIFIED, never PASS.
@@ -360,6 +367,7 @@ export function evaluateCompliance(
         ruleId: rule.ruleId,
         title: rule.title,
         legalReference: rule.legalReference,
+        statutoryFramework,
         severity: rule.severity,
         status: 'UNVERIFIED',
         expected: rule.expectationSummary,
@@ -778,12 +786,15 @@ export function evaluateCompliance(
           ingredientsField.rawValue.includes(digitsOnly) &&
           Boolean(field.notes?.toLowerCase().includes('ingredients'));
 
+        const originality = verifyFssaiLicenseOriginality(fields);
+
         if (digitsOnly.length !== 14) {
           return {
             resultId,
             ruleId: rule.ruleId,
             title: rule.title,
             legalReference: rule.legalReference,
+            statutoryFramework,
             severity: rule.severity,
             status: 'FAIL',
             expected: rule.expectationSummary,
@@ -799,12 +810,35 @@ export function evaluateCompliance(
           };
         }
 
+        if (!originality.isOriginalPattern) {
+          return {
+            resultId,
+            ruleId: rule.ruleId,
+            title: rule.title,
+            legalReference: rule.legalReference,
+            statutoryFramework,
+            severity: rule.severity,
+            status: 'FAIL',
+            expected: rule.expectationSummary,
+            detected: `Lic. No. ${digitsOnly}`,
+            confidence,
+            rationale: originality.authorityNote,
+            correctiveSuggestion: 'Verify and print a genuine 14-digit FSSAI license number registered with Central/State Authority.',
+            evidenceImageId: field.sourceImageId,
+            evidenceSide: field.sourceSide,
+            boundingBox: field.boundingBox,
+            needsHumanReview: false,
+            humanReview: null,
+          };
+        }
+
         if (misplacedInIngredients) {
           return {
             resultId,
             ruleId: rule.ruleId,
             title: rule.title,
             legalReference: rule.legalReference,
+            statutoryFramework,
             severity: rule.severity,
             status: 'WARNING',
             expected: rule.expectationSummary,
@@ -825,12 +859,13 @@ export function evaluateCompliance(
           ruleId: rule.ruleId,
           title: rule.title,
           legalReference: rule.legalReference,
+          statutoryFramework,
           severity: rule.severity,
           status: 'PASS',
           expected: rule.expectationSummary,
           detected: `Lic. No. ${digitsOnly}`,
           confidence,
-          rationale: `Valid 14-digit FSSAI License Number (${digitsOnly}) properly declared.`,
+          rationale: originality.authorityNote,
           correctiveSuggestion: null,
           evidenceImageId: field.sourceImageId,
           evidenceSide: field.sourceSide,
@@ -882,6 +917,8 @@ export function evaluateCompliance(
         };
       }
     }
+    };
+    return { ...evaluateSingle(), statutoryFramework };
   });
 }
 

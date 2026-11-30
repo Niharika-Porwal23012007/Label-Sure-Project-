@@ -223,16 +223,16 @@ function FallbackGeoGridMap({
   };
 
   return (
-    <div className="relative h-[460px] w-full bg-slate-100 rounded-lg border border-slate-200 overflow-hidden">
+    <div className="relative h-[460px] w-full bg-gradient-to-br from-slate-100 via-blue-50/50 to-indigo-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
       <div
-        className="absolute inset-0 opacity-40"
+        className="absolute inset-0 opacity-35 dark:opacity-20"
         style={{
           backgroundImage:
-            'linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)',
+            'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
           backgroundSize: '40px 40px',
         }}
       />
-      <div className="absolute top-3 left-3 z-10 bg-white/95 border border-slate-200 rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700">
+      <div className="absolute top-3 left-3 z-10 bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-xs">
         {statusMessage || 'India Geo-Violation Grid'}
       </div>
 
@@ -260,19 +260,19 @@ function FallbackGeoGridMap({
                 width: `${sizePx * 1.9}px`,
                 height: `${sizePx * 1.9}px`,
                 backgroundColor: colors.fill,
-                opacity: 0.2,
+                opacity: 0.22,
               }}
               className="absolute inset-0 m-auto rounded-full pointer-events-none"
             />
             <span
               style={{ backgroundColor: colors.pinBg }}
-              className={`relative z-10 inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-mono font-bold text-white border-2 border-white shadow-xs transition-transform ${
-                isSelected ? 'scale-125 ring-2 ring-slate-900' : 'group-hover:scale-110'
+              className={`relative z-10 inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-mono font-bold text-white border-2 border-white dark:border-slate-900 shadow-xs transition-transform ${
+                isSelected ? 'scale-125 ring-2 ring-blue-600' : 'group-hover:scale-110'
               }`}
             >
               {hotspot.totalIncidents}
             </span>
-            <span className="mt-1 block px-2 py-0.5 rounded-xs bg-white/95 border border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap shadow-xs">
+            <span className="mt-1 block px-2 py-0.5 rounded-xs bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap shadow-xs">
               {hotspot.city}
             </span>
           </button>
@@ -280,20 +280,20 @@ function FallbackGeoGridMap({
       })}
 
       {selectedHotspot && (
-        <div className="absolute bottom-3 right-3 z-20 w-72 bg-white border border-slate-200 rounded-lg p-3.5 shadow-sm text-sm space-y-1.5">
+        <div className="absolute bottom-3 right-3 z-20 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 shadow-md text-sm space-y-1.5">
           <div className="flex items-start justify-between gap-2">
-            <div className="font-semibold text-slate-900">
+            <div className="font-semibold text-slate-900 dark:text-slate-100">
               {selectedHotspot.city}, {selectedHotspot.state}
             </div>
             <button
               type="button"
               onClick={() => onSelectRegion(null)}
-              className="text-xs font-medium text-slate-500 hover:text-slate-900"
+              className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             >
               Close
             </button>
           </div>
-          <div className="text-xs text-slate-700 font-mono tabular-nums">
+          <div className="text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
             {selectedHotspot.inspectionFails} fails · {selectedHotspot.complaintCount} complaints · Risk {selectedHotspot.intensityScore}/100
           </div>
         </div>
@@ -337,7 +337,7 @@ function GoogleMapInner({
   }
 
   return (
-    <div className="relative h-[460px] w-full rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+    <div className="relative h-[460px] w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
       <GoogleMap
         mapId="DEMO_MAP_ID"
         defaultCenter={INDIA_CENTER}
@@ -391,22 +391,22 @@ export function GeoViolationHeatmap(props: GeoViolationHeatmapProps) {
       <APIProvider apiKey={apiKey} language="en" region="IN" libraries={['marker']}>
         <GoogleMapInner {...props} />
       </APIProvider>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 px-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-300 px-0.5">
         <div className="flex flex-wrap items-center gap-5">
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-red-600" />
+            <MapPin className="w-4 h-4 text-red-600 dark:text-red-400" />
             <span>High Risk</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-amber-600" />
+            <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             <span>Complaints / Review</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-emerald-600" />
+            <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>Compliant</span>
           </span>
         </div>
-        <span className="font-mono tabular-nums text-slate-500">
+        <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
           {hotspots.length} cluster{hotspots.length === 1 ? '' : 's'}
         </span>
       </div>

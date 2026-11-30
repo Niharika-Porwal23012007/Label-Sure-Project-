@@ -1,3 +1,16 @@
+import type { UserRole } from '../shared/types';
+import { parseValidUserRole } from '../shared/rolePermissions';
+
+let activeApiClientRole: UserRole | null = null;
+
+export function setApiClientRole(role: UserRole | null): void {
+  activeApiClientRole = role ? parseValidUserRole(role) : null;
+}
+
+export function getApiClientRole(): UserRole | null {
+  return activeApiClientRole;
+}
+
 export function isHtmlWarmupResponse(status: number, text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed.startsWith('<')) return false;
@@ -78,7 +91,17 @@ export async function fetchApiJson<T>(
     let trimmed = '';
     try {
       const resolvedInit = typeof init === 'function' ? await init() : init;
-      res = await fetchImpl(input, resolvedInit);
+      const mergedHeaders = new Headers(resolvedInit?.headers);
+      if (activeApiClientRole && !mergedHeaders.has('X-User-Role')) {
+        mergedHeaders.set('X-User-Role', activeApiClientRole);
+      }
+      const finalInit: RequestInit | undefined = activeApiClientRole || resolvedInit
+        ? {
+            ...resolvedInit,
+            headers: mergedHeaders,
+          }
+        : undefined;
+      res = await fetchImpl(input, finalInit);
       lastStatus = res.status;
       lastNetworkError = null;
       const text = await res.text();

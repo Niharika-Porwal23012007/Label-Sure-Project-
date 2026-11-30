@@ -117,10 +117,15 @@ export function RuleRepositoryView({
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-          Rule Repository
-        </h1>
+      <div className="rounded-2xl bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-indigo-700/40 shadow-sm">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            Rule Repository
+          </h1>
+          <p className="mt-1 text-sm text-blue-100">
+            Legal Metrology (Packaged Commodities) Rules 2011 deterministic thresholds and audit trail
+          </p>
+        </div>
 
         {role === 'maintainer' ? (
           <button
@@ -130,37 +135,40 @@ export function RuleRepositoryView({
               setErrorMessage(null);
               setStatusMessage(null);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-indigo-950 bg-white hover:bg-blue-50 rounded-xl whitespace-nowrap shrink-0 shadow-xs"
           >
             <Plus className="w-4 h-4" />
             <span>{isEditingDraft ? 'Close Draft Editor' : 'Edit Draft Version'}</span>
           </button>
         ) : (
-          <div className="inline-flex items-center gap-2 px-4 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg whitespace-nowrap shrink-0">
-            <Lock className="w-4 h-4 text-slate-400" />
+          <div className="inline-flex items-center gap-2 px-4 py-2 text-sm text-blue-100 bg-white/10 border border-white/15 rounded-xl whitespace-nowrap shrink-0">
+            <Lock className="w-4 h-4 text-blue-200" />
             <span>Rule Maintainer role required to edit</span>
           </div>
         )}
       </div>
 
       {statusMessage && (
-        <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-900 flex items-center gap-2.5">
-          <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 text-sm text-emerald-900 dark:text-emerald-200 flex items-center gap-2.5">
+          <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
           <span>{statusMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div role="alert" className="p-4 rounded-lg bg-red-50 border border-red-200 text-sm text-red-900">
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-sm text-red-900 dark:text-red-200"
+        >
           {errorMessage}
         </div>
       )}
 
       {/* Draft Rule Editor (Maintainer Only) */}
       {isEditingDraft && role === 'maintainer' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <section className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 rounded-2xl p-6 space-y-5 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Draft Rule-Set Editor
             </h2>
             <div className="flex items-center gap-2.5">
@@ -168,7 +176,7 @@ export function RuleRepositoryView({
                 type="button"
                 disabled={isSaving}
                 onClick={saveDraft}
-                className="px-4 py-2 text-sm font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                className="px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl"
               >
                 Save Draft
               </button>
@@ -179,7 +187,7 @@ export function RuleRepositoryView({
                   type="button"
                   disabled={isSaving}
                   onClick={() => publishDraft(draftVersionId.trim())}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 rounded-xl"
                 >
                   <UploadCloud className="w-4 h-4" />
                   <span>Publish {draftVersionId.trim()}</span>
@@ -190,7 +198,10 @@ export function RuleRepositoryView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="draft-version-id" className="block text-sm font-medium text-slate-800 mb-2">
+              <label
+                htmlFor="draft-version-id"
+                className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-2"
+              >
                 Version ID
               </label>
               <input
@@ -198,11 +209,14 @@ export function RuleRepositoryView({
                 type="text"
                 value={draftVersionId}
                 onChange={(e) => setDraftVersionId(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base font-mono bg-white border border-slate-300 rounded-lg"
+                className="w-full px-3.5 py-2.5 text-base font-mono bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
               />
             </div>
             <div>
-              <label htmlFor="draft-name" className="block text-sm font-medium text-slate-800 mb-2">
+              <label
+                htmlFor="draft-name"
+                className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-2"
+              >
                 Release Title
               </label>
               <input
@@ -210,25 +224,27 @@ export function RuleRepositoryView({
                 type="text"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base bg-white border border-slate-300 rounded-lg"
+                className="w-full px-3.5 py-2.5 text-base bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
               />
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                   <th className="py-3 px-4 font-semibold">Rule ID</th>
                   <th className="py-3 px-4 font-semibold">Title</th>
                   <th className="py-3 px-4 font-semibold">Confidence Threshold</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {draftRules.map((r) => (
                   <tr key={r.ruleId}>
-                    <td className="py-3 px-4 font-mono font-semibold text-slate-900">{r.ruleId}</td>
-                    <td className="py-3 px-4 text-slate-800">{r.title}</td>
+                    <td className="py-3 px-4 font-mono font-semibold text-indigo-700 dark:text-indigo-400">
+                      {r.ruleId}
+                    </td>
+                    <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{r.title}</td>
                     <td className="py-3 px-4">
                       <input
                         type="number"
@@ -240,7 +256,7 @@ export function RuleRepositoryView({
                         onChange={(e) =>
                           handleThresholdChange(r.ruleId, Number.parseFloat(e.target.value) || 0.75)
                         }
-                        className="w-28 px-3 py-1.5 text-sm font-mono tabular-nums border border-slate-300 rounded-md"
+                        className="w-28 px-3 py-1.5 text-sm font-mono tabular-nums bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
                       />
                     </td>
                   </tr>
@@ -252,11 +268,11 @@ export function RuleRepositoryView({
       )}
 
       {/* Version Selector Tabs + Active Rule Table */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+        <div className="px-5 py-4 bg-gradient-to-r from-indigo-50/70 to-blue-50/40 dark:from-indigo-950/40 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <BookOpenCheck className="w-5 h-5 text-slate-700" />
-            <h2 className="text-lg font-semibold text-slate-900">Rule Versions</h2>
+            <BookOpenCheck className="w-5 h-5 text-indigo-700 dark:text-indigo-400" />
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Rule Versions</h2>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -267,10 +283,10 @@ export function RuleRepositoryView({
                   key={ver.versionId}
                   type="button"
                   onClick={() => setSelectedVersionId(ver.versionId)}
-                  className={`px-3.5 py-2 text-sm font-mono rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-3.5 py-2 text-sm font-mono rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
                     selected
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                   }`}
                 >
                   {ver.versionId} ({ver.status})
@@ -282,9 +298,11 @@ export function RuleRepositoryView({
 
         {inspectedVersion && (
           <>
-            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
               <div>
-                <span className="font-semibold text-slate-900">{inspectedVersion.name}</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  {inspectedVersion.name}
+                </span>
                 <span className="mx-2" aria-hidden="true">·</span>
                 <span>{inspectedVersion.sourceCitation}</span>
               </div>
@@ -293,7 +311,7 @@ export function RuleRepositoryView({
                   type="button"
                   disabled={isSaving}
                   onClick={() => publishDraft(inspectedVersion.versionId)}
-                  className="px-3.5 py-1.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md"
+                  className="px-3.5 py-1.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 rounded-lg"
                 >
                   Publish Draft
                 </button>
@@ -303,7 +321,7 @@ export function RuleRepositoryView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                     <th className="py-3.5 px-5 font-semibold">Rule ID</th>
                     <th className="py-3.5 px-5 font-semibold">Checkpoint &amp; Citation</th>
                     <th className="py-3.5 px-5 font-semibold">Target Field</th>
@@ -311,26 +329,28 @@ export function RuleRepositoryView({
                     <th className="py-3.5 px-5 font-semibold text-right">Min Conf.</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {inspectedVersion.rules.map((r) => (
-                    <tr key={r.ruleId} className="hover:bg-slate-50/60">
-                      <td className="py-3.5 px-5 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                    <tr key={r.ruleId} className="hover:bg-indigo-50/40 dark:hover:bg-slate-800/50">
+                      <td className="py-3.5 px-5 font-mono font-semibold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
                         {r.ruleId}
                       </td>
                       <td className="py-3.5 px-5">
-                        <div className="font-semibold text-slate-900">{r.title}</div>
-                        <div className="text-slate-500 text-xs mt-0.5">{r.legalReference}</div>
+                        <div className="font-semibold text-slate-900 dark:text-slate-100">{r.title}</div>
+                        <div className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
+                          {r.legalReference}
+                        </div>
                       </td>
-                      <td className="py-3.5 px-5 font-mono text-slate-700 whitespace-nowrap">
+                      <td className="py-3.5 px-5 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
                         {r.requiredField}
                       </td>
-                      <td className="py-3.5 px-5 text-slate-600">
+                      <td className="py-3.5 px-5 text-slate-600 dark:text-slate-300">
                         {r.categoryApplicability === 'all'
                           ? 'All Categories'
                           : r.categoryApplicability.join(', ')}{' '}
                         · {r.originApplicability}
                       </td>
-                      <td className="py-3.5 px-5 font-mono tabular-nums text-right text-slate-800 font-medium">
+                      <td className="py-3.5 px-5 font-mono tabular-nums text-right text-slate-800 dark:text-slate-200 font-medium">
                         {Math.round(r.confidenceThreshold * 100)}%
                       </td>
                     </tr>
@@ -343,16 +363,16 @@ export function RuleRepositoryView({
       </section>
 
       {/* Audit Events Log */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200">
-          <h2 className="text-lg font-semibold text-slate-900">
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+        <div className="px-5 py-4 bg-gradient-to-r from-indigo-50/70 to-blue-50/40 dark:from-indigo-950/40 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
             Audit Log
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                 <th className="py-3.5 px-5 font-semibold">Timestamp</th>
                 <th className="py-3.5 px-5 font-semibold">Actor</th>
                 <th className="py-3.5 px-5 font-semibold">Action</th>
@@ -360,22 +380,22 @@ export function RuleRepositoryView({
                 <th className="py-3.5 px-5 font-semibold">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {auditEvents.slice(0, 20).map((evt) => (
-                <tr key={evt.eventId} className="hover:bg-slate-50/60">
-                  <td className="py-3.5 px-5 font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                <tr key={evt.eventId} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/50">
+                  <td className="py-3.5 px-5 font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                     {new Date(evt.timestamp).toLocaleString()}
                   </td>
-                  <td className="py-3.5 px-5 text-slate-800 whitespace-nowrap">
+                  <td className="py-3.5 px-5 text-slate-800 dark:text-slate-200 whitespace-nowrap">
                     {evt.actor}
                   </td>
-                  <td className="py-3.5 px-5 font-mono text-slate-700 whitespace-nowrap">
+                  <td className="py-3.5 px-5 font-mono text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
                     {evt.action}
                   </td>
-                  <td className="py-3.5 px-5 font-mono text-slate-700 whitespace-nowrap">
+                  <td className="py-3.5 px-5 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     {evt.target}
                   </td>
-                  <td className="py-3.5 px-5 text-slate-700">{evt.details}</td>
+                  <td className="py-3.5 px-5 text-slate-700 dark:text-slate-300">{evt.details}</td>
                 </tr>
               ))}
             </tbody>

@@ -60,7 +60,10 @@ export function parseCsvRows(csvText: string): Array<Record<string, string>> {
     const nextChar = csvText[i + 1];
 
     if (inQuotes) {
-      if (char === '"' && nextChar === '"') {
+      if (char === '\\' && nextChar === '"') {
+        currentField += '"';
+        i++;
+      } else if (char === '"' && nextChar === '"') {
         currentField += '"';
         i++;
       } else if (char === '"') {
@@ -140,34 +143,23 @@ export function parseDuckDbCsv(csvText: string): DatasetProduct[] {
 
     let parsedImages: DatasetProductImage[] = [];
     if (rec.images) {
+      let rawJson: unknown = null;
       try {
-        const rawJson = JSON.parse(rec.images);
-        if (Array.isArray(rawJson)) {
-          parsedImages = selectDatasetImages(code, rawJson);
-        }
+        rawJson = JSON.parse(rec.images);
       } catch {
-        // non-JSON images string
+        try {
+          rawJson = JSON.parse(rec.images.replace(/\\"/g, '"'));
+        } catch {
+          rawJson = null;
+        }
+      }
+      if (Array.isArray(rawJson)) {
+        parsedImages = selectDatasetImages(code, rawJson);
       }
     }
 
     if (parsedImages.length === 0) {
-      const folder = buildOffBarcodeFolder(code);
-      if (folder) {
-        parsedImages = [
-          {
-            side: 'front',
-            key: 'front_en',
-            thumbUrl: `https://images.openfoodfacts.org/images/products/${folder}/front_en.400.jpg`,
-            fullUrl: `https://images.openfoodfacts.org/images/products/${folder}/front_en.full.jpg`,
-          },
-          {
-            side: 'back',
-            key: 'ingredients_en',
-            thumbUrl: `https://images.openfoodfacts.org/images/products/${folder}/ingredients_en.400.jpg`,
-            fullUrl: `https://images.openfoodfacts.org/images/products/${folder}/ingredients_en.full.jpg`,
-          },
-        ];
-      }
+      continue;
     }
 
     const qrGroundTruthObj: Record<string, string> = {
@@ -431,13 +423,19 @@ export function mapOffCategory(
 ): ProductCategory {
   if (sourceSplit === 'beauty.parquet') return 'cosmetics';
 
-  const joined = `${(categoriesTags || []).join(' ')} ${categoriesText || ''}`.toLowerCase();
+  const sanitizedTags = (categoriesTags || []).filter(
+    (tag) => tag.toLowerCase() !== 'en:plant-based-foods-and-beverages'
+  );
+  const joined = `${sanitizedTags.join(' ')} ${categoriesText || ''}`.toLowerCase();
 
   if (/\b(cosmetic|beauty|shampoo|conditioner|soap|lotion|cream|cleanser|skincare|hair-care)\b/.test(joined)) {
     return 'cosmetics';
   }
+  if (/\b(chips|crisp|crisps|snack|snacks|biscuit|biscuits|cookie|cookies|wafer|wafers|noodle|noodles|namkeen|bhujia)\b/.test(joined)) {
+    return 'packaged_food';
+  }
   if (
-    /\b(beverage|beverages|drink|drinks|tea|teas|coffee|coffees|juice|juices|soda|sodas|soft-drink|water|milk|nectar|energy-drink|syrup)\b/.test(
+    /\b(beverage|beverages|drink|drinks|tea|teas|coffee|coffees|juice|juices|soda|sodas|soft-drink|carbonated-drinks|water|milk|nectar|energy-drink|syrup)\b/.test(
       joined
     )
   ) {

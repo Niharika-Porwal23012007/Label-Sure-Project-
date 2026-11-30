@@ -251,7 +251,7 @@ export function WebcamCapturePanel({
   return (
     <div
       data-testid="webcam-capture-panel"
-      className="border border-slate-300 rounded-xl bg-slate-950 text-white overflow-hidden"
+      className="border border-slate-300 dark:border-slate-700 rounded-2xl bg-slate-950 text-white overflow-hidden shadow-sm"
     >
       {/* Top Toolbar */}
       <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">

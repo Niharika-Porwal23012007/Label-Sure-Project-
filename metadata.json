@@ -1,6 +1,10 @@
 {
   "name": "LabelSure",
   "description": "AI-assisted Legal Metrology (Packaged Commodities) Rules, 2011 label compliance screening, multilingual OCR extraction, deterministic rule evaluation, and evidence-backed reporting platform.",
-  "requestFramePermissions": ["camera"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
