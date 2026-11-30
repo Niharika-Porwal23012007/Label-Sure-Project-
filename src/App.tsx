@@ -1,20 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  BookOpen,
   BookOpenCheck,
+  ChevronDown,
   FilePlus2,
   History,
+  LogOut,
   Menu,
   MessageSquareWarning,
+  RefreshCw,
+  Scale,
   Shield,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { ComplaintsView, type ComplaintPrefill } from './components/ComplaintsView';
+import { DirectionOfUseModal } from './components/DirectionOfUseModal';
 import { HistoryView } from './components/HistoryView';
 import { InspectionReportView } from './components/InspectionReportView';
+import { LoginPage } from './components/LoginPage';
 import { MonitoringDashboardView } from './components/MonitoringDashboardView';
 import { NewInspectionView } from './components/NewInspectionView';
 import { RuleRepositoryView } from './components/RuleRepositoryView';
+import {
+  clearSession,
+  getStoredSession,
+  REAL_IDENTITIES,
+  saveSession,
+  type UserIdentity,
+} from './shared/authTypes';
 import { INITIAL_RULE_SET_VERSIONS, INITIAL_VERSION_ID } from './shared/rules';
 import type {
   AnalysisRecord,
@@ -35,9 +50,12 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export default function App() {
+  const [currentIdentity, setCurrentIdentity] = useState<UserIdentity | null>(() => getStoredSession());
   const [activeTab, setActiveTab] = useState<ActiveTab>('inspect');
-  const [role, setRole] = useState<UserRole>('inspector');
+  const [role, setRole] = useState<UserRole>(() => currentIdentity?.role ?? 'inspector');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isDirectionModalOpen, setIsDirectionModalOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const [mapsApiKey, setMapsApiKey] = useState<string>(
     (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || ''
@@ -219,8 +237,39 @@ export default function App() {
     setMobileMenuOpen(false);
   }
 
+  function handleLogin(identity: UserIdentity) {
+    setCurrentIdentity(identity);
+    setRole(identity.role);
+    saveSession(identity);
+  }
+
+  function handleSwitchIdentity(newRole: UserRole) {
+    const ident = REAL_IDENTITIES[newRole];
+    setCurrentIdentity(ident);
+    setRole(newRole);
+    saveSession(ident);
+    setProfileMenuOpen(false);
+  }
+
+  function handleLogout() {
+    clearSession();
+    setCurrentIdentity(null);
+    setProfileMenuOpen(false);
+    setSelectedAnalysis(null);
+  }
+
+  if (!currentIdentity) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <DirectionOfUseModal
+        currentIdentity={currentIdentity}
+        isOpen={isDirectionModalOpen}
+        onClose={() => setIsDirectionModalOpen(false)}
+        onSelectRole={handleSwitchIdentity}
+      />
       {gmpQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -326,15 +375,128 @@ export default function App() {
           </button>
         </nav>
 
-        {/* Zone 3: 1 Primary Action */}
-        <div className="flex items-center shrink-0">
+        {/* Zone 3: Role Info, Directions of Use & Primary Action */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsDirectionModalOpen(true)}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-50 text-blue-900 border border-blue-200 hover:bg-blue-100 transition-colors"
+            title="View Legal Metrology statutory directions of use for this role"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-blue-700" />
+            <span>Directions of Use</span>
+          </button>
+
+          {/* Profile Dropdown Capsule */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen((v) => !v)}
+              className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50 transition-colors"
+              aria-label="User profile and role menu"
+            >
+              <div
+                className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-white shadow-sm shrink-0 ${
+                  currentIdentity.badgeTone === 'blue'
+                    ? 'bg-blue-700'
+                    : currentIdentity.badgeTone === 'emerald'
+                      ? 'bg-emerald-700'
+                      : 'bg-amber-700'
+                }`}
+              >
+                {currentIdentity.avatarInitials}
+              </div>
+              <div className="hidden lg:block text-left text-xs leading-tight">
+                <div className="font-bold text-slate-900 truncate max-w-[120px]">
+                  {currentIdentity.fullName}
+                </div>
+                <div className="text-[10px] text-slate-500 font-medium truncate max-w-[120px]">
+                  {currentIdentity.badgeLabel}
+                </div>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            </button>
+
+            {profileMenuOpen && (
+              <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 py-3 z-50 space-y-2 text-xs">
+                <div className="px-4 pb-2 border-b border-slate-100">
+                  <div className="font-bold text-slate-900 text-sm">{currentIdentity.fullName}</div>
+                  <div className="text-slate-600 mt-0.5 line-clamp-1">{currentIdentity.designation}</div>
+                  <div className="text-[11px] font-mono text-slate-500 mt-1 bg-slate-100 px-2 py-0.5 rounded inline-block">
+                    {currentIdentity.employeeOrRegId}
+                  </div>
+                </div>
+
+                <div className="px-2 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDirectionModalOpen(true);
+                      setProfileMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 flex items-center gap-2 text-slate-700 font-medium transition-colors"
+                  >
+                    <BookOpen className="w-4 h-4 text-blue-700" />
+                    <span>View Directions of Use & SOP</span>
+                  </button>
+
+                  <div className="pt-1.5 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Switch Real-World Persona:
+                  </div>
+
+                  {(Object.entries(REAL_IDENTITIES) as Array<[UserRole, UserIdentity]>).map(
+                    ([roleKey, roleObj]) => (
+                      <button
+                        key={roleKey}
+                        type="button"
+                        onClick={() => handleSwitchIdentity(roleKey)}
+                        className={`w-full text-left px-3 py-1.5 rounded-lg flex items-center justify-between text-xs font-medium transition-colors ${
+                          role === roleKey
+                            ? 'bg-slate-100 text-slate-900 font-bold'
+                            : 'hover:bg-slate-50 text-slate-600'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              roleObj.badgeTone === 'blue'
+                                ? 'bg-blue-600'
+                                : roleObj.badgeTone === 'emerald'
+                                  ? 'bg-emerald-600'
+                                  : 'bg-amber-600'
+                            }`}
+                          />
+                          <span>{roleObj.fullName}</span>
+                        </span>
+                        {role === roleKey && (
+                          <span className="text-[10px] text-blue-700 font-semibold">Active</span>
+                        )}
+                      </button>
+                    )
+                  )}
+                </div>
+
+                <div className="pt-2 px-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-50 text-red-700 font-semibold flex items-center gap-2 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4 text-red-600" />
+                    <span>Sign Out to Gateway</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => {
               setSelectedAnalysis(null);
               navigateTo('inspect');
             }}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             Start Inspection
           </button>
@@ -433,28 +595,101 @@ export default function App() {
               </button>
             </div>
 
-            {/* Role Selector */}
-            <div className="pt-5 border-t border-slate-200">
-              <label
-                htmlFor="workspace-role"
-                className="block px-1 text-sm font-semibold text-slate-700 mb-2"
+            {/* Real-World Official Identity Card */}
+            <div className="pt-5 border-t border-slate-200 space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  Operational Identity
+                </span>
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                    currentIdentity.badgeTone === 'blue'
+                      ? 'bg-blue-50 text-blue-800 border-blue-200'
+                      : currentIdentity.badgeTone === 'emerald'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  {currentIdentity.badgeLabel.split(' ')[0]}
+                </span>
+              </div>
+
+              {/* Persona Summary Block */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs text-white shadow-sm shrink-0 ${
+                      currentIdentity.badgeTone === 'blue'
+                        ? 'bg-blue-700'
+                        : currentIdentity.badgeTone === 'emerald'
+                          ? 'bg-emerald-700'
+                          : 'bg-amber-700'
+                    }`}
+                  >
+                    {currentIdentity.avatarInitials}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 text-xs truncate">
+                      {currentIdentity.fullName}
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-medium truncate">
+                      {currentIdentity.designation}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-[11px] font-mono text-slate-600 bg-white px-2 py-1 rounded border border-slate-200/80 truncate">
+                  ID: {currentIdentity.employeeOrRegId}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsDirectionModalOpen(true)}
+                  className="w-full py-1.5 px-2 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-blue-700" />
+                  <span>Direction of Use Guide</span>
+                </button>
+              </div>
+
+              {/* Quick Role Switcher Chips */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-400 px-1 uppercase tracking-wider">
+                  Switch Persona:
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(Object.entries(REAL_IDENTITIES) as Array<[UserRole, UserIdentity]>).map(
+                    ([key, ident]) => {
+                      const active = role === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => handleSwitchIdentity(key)}
+                          className={`py-1.5 px-1 text-[11px] font-semibold rounded-lg border transition-all text-center truncate ${
+                            active
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                          }`}
+                          title={`Switch to ${ident.fullName}`}
+                        >
+                          {key === 'inspector' ? 'Inspector' : key === 'manufacturer' ? 'MSME' : 'Admin'}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
+
+              {/* Sign Out Action */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-1.5 text-xs font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors flex items-center justify-center gap-1.5"
               >
-                Role
-              </label>
-              <select
-                id="workspace-role"
-                value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-                className="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 font-medium"
-              >
-                {(Object.entries(ROLE_LABELS) as Array<[UserRole, string]>).map(
-                  ([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  )
-                )}
-              </select>
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out / Switch Gateway</span>
+              </button>
             </div>
           </div>
 

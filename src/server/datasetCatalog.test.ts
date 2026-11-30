@@ -6,6 +6,7 @@ import {
   inferPackageOrigin,
   mapOffCategory,
   normalizeRawOffProduct,
+  parseDuckDbCsv,
   pickLocalizedText,
   searchDatasetProducts,
   validateOffImageProxyUrl,
@@ -171,4 +172,26 @@ test('searchDatasetProducts filters by keyword, category, and origin accurately'
   assert.equal(searchDatasetProducts(list, { q: 'parle' }).total, 1);
   assert.equal(searchDatasetProducts(list, { category: 'cosmetics' }).products[0].code, '4902430574051');
   assert.equal(searchDatasetProducts(list, { q: '8901058851755' }).total, 1);
+});
+
+test('parseDuckDbCsv correctly converts DuckDB export into DatasetProducts', () => {
+  const dummyCsv = [
+    'code,product_name,generic_name,brands,quantity,manufacturing_places,origins,countries_tags,images',
+    '8901058852233,"Maggi 2-Minute Noodles","Instant Noodles","Nestle Maggi","70 g","Una, HP",India,"[\'en:india\']","[{\\"key\\":\\"front_en\\",\\"rev\\":14}]"',
+    '7622210287412,"Ferrero Rocher Chocolates","Pralines","Ferrero","200 g","Alba, Italy",Italy,"[\'en:india\', \'en:italy\']","[{\\"key\\":\\"front_en\\",\\"rev\\":9}]"',
+  ].join('\n');
+
+  const products = parseDuckDbCsv(dummyCsv);
+  assert.equal(products.length, 2);
+
+  const maggi = products.find((p) => p.code === '8901058852233');
+  assert.ok(maggi);
+  assert.equal(maggi.brands, 'Nestle Maggi');
+  assert.equal(maggi.origin, 'domestic');
+  assert.equal(maggi.quantity, '70 g');
+  assert.ok(maggi.images.length > 0);
+
+  const ferrero = products.find((p) => p.code === '7622210287412');
+  assert.ok(ferrero);
+  assert.equal(ferrero.origin, 'imported');
 });

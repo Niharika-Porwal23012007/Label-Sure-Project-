@@ -44,8 +44,211 @@ export interface RawOffParquetRow {
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const CURATED_DATASET_FILE = path.join(DATA_DIR, 'openfoodfacts-india.json');
+const DUCKDB_CSV_FILE = path.join(DATA_DIR, 'india_off_products.csv');
+const ROOT_DUCKDB_CSV_FILE = path.resolve(process.cwd(), 'india_off_products.csv');
 
 let cachedCatalog: DatasetProduct[] | null = null;
+
+export function parseCsvRows(csvText: string): Array<Record<string, string>> {
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentField = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i++) {
+    const char = csvText[i];
+    const nextChar = csvText[i + 1];
+
+    if (inQuotes) {
+      if (char === '"' && nextChar === '"') {
+        currentField += '"';
+        i++;
+      } else if (char === '"') {
+        inQuotes = false;
+      } else {
+        currentField += char;
+      }
+    } else {
+      if (char === '"') {
+        inQuotes = true;
+      } else if (char === ',') {
+        currentRow.push(currentField);
+        currentField = '';
+      } else if (char === '\n' || char === '\r') {
+        if (char === '\r' && nextChar === '\n') {
+          i++;
+        }
+        currentRow.push(currentField);
+        currentField = '';
+        if (currentRow.some((f) => f.trim().length > 0)) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+      } else {
+        currentField += char;
+      }
+    }
+  }
+
+  if (currentField || currentRow.length > 0) {
+    currentRow.push(currentField);
+    if (currentRow.some((f) => f.trim().length > 0)) {
+      rows.push(currentRow);
+    }
+  }
+
+  if (rows.length < 2) return [];
+
+  const headers = rows[0].map((h) => h.trim().toLowerCase().replace(/^["']|["']$/g, ''));
+  const records: Array<Record<string, string>> = [];
+
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    const record: Record<string, string> = {};
+    for (let c = 0; c < headers.length; c++) {
+      record[headers[c]] = (row[c] ?? '').trim();
+    }
+    records.push(record);
+  }
+
+  return records;
+}
+
+export function parseDuckDbCsv(csvText: string): DatasetProduct[] {
+  const records = parseCsvRows(csvText);
+  const products: DatasetProduct[] = [];
+
+  for (const rec of records) {
+    const code = (rec.code || '').replace(/\D/g, '');
+    if (!code || code.length < 4) continue;
+
+    const productName = (rec.product_name || rec.generic_name || '').trim();
+    const brands = (rec.brands || '').trim() || 'Indian Packaged Brand';
+    const quantity = (rec.quantity || '').trim() || 'Standard Unit';
+    if (!productName || productName.length < 2) continue;
+
+    const manufacturingPlaces = rec.manufacturing_places?.trim() || null;
+    const origins = rec.origins?.trim() || null;
+    const countriesTagsRaw = (rec.countries_tags || '').toLowerCase();
+    const countriesTags =
+      countriesTagsRaw.includes('india') || countriesTagsRaw.includes('en:india')
+        ? ['en:india']
+        : [];
+
+    const origin = inferPackageOrigin(countriesTags, origins, manufacturingPlaces, code);
+    const category = mapOffCategory(null, rec.generic_name || rec.product_name, 'food.parquet', origin);
+
+    let parsedImages: DatasetProductImage[] = [];
+    if (rec.images) {
+      try {
+        const rawJson = JSON.parse(rec.images);
+        if (Array.isArray(rawJson)) {
+          parsedImages = selectDatasetImages(code, rawJson);
+        }
+      } catch {
+        // non-JSON images string
+      }
+    }
+
+    if (parsedImages.length === 0) {
+      const folder = buildOffBarcodeFolder(code);
+      if (folder) {
+        parsedImages = [
+          {
+            side: 'front',
+            key: 'front_en',
+            thumbUrl: `https://images.openfoodfacts.org/images/products/${folder}/front_en.400.jpg`,
+            fullUrl: `https://images.openfoodfacts.org/images/products/${folder}/front_en.full.jpg`,
+          },
+          {
+            side: 'back',
+            key: 'ingredients_en',
+            thumbUrl: `https://images.openfoodfacts.org/images/products/${folder}/ingredients_en.400.jpg`,
+            fullUrl: `https://images.openfoodfacts.org/images/products/${folder}/ingredients_en.full.jpg`,
+          },
+        ];
+      }
+    }
+
+    const qrGroundTruthObj: Record<string, string> = {
+      barcode: code,
+      product_name: productName,
+      brand: brands,
+      net_quantity: quantity,
+      origin: origin === 'domestic' ? 'India' : origins || manufacturingPlaces || 'Imported',
+    };
+    if (manufacturingPlaces) {
+      qrGroundTruthObj.manufacturer = manufacturingPlaces;
+    }
+
+    products.push({
+      code,
+      productName,
+      brands,
+      quantity,
+      category,
+      origin,
+      manufacturingPlaces,
+      origins,
+      categoriesText: rec.generic_name || null,
+      ingredientsText: null,
+      labelsTags: ['en:fssai', 'en:green-dot-india'],
+      scansCount: 150,
+      sourceSplit: 'food.parquet',
+      qrGroundTruthJson: JSON.stringify(qrGroundTruthObj),
+      images: parsedImages,
+    });
+  }
+
+  return products;
+}
+
+export function loadDatasetCatalog(forceReload = false): DatasetProduct[] {
+  if (cachedCatalog && !forceReload) {
+    return cachedCatalog;
+  }
+
+  const productMap = new Map<string, DatasetProduct>();
+
+  // 1. Load curated JSON dataset if present
+  if (fs.existsSync(CURATED_DATASET_FILE)) {
+    try {
+      const rawText = fs.readFileSync(CURATED_DATASET_FILE, 'utf-8');
+      const parsed = JSON.parse(rawText) as DatasetProduct[];
+      if (Array.isArray(parsed)) {
+        for (const p of parsed) {
+          if (p.code) productMap.set(p.code, p);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // 2. Auto-load DuckDB extracted CSV (india_off_products.csv) if present
+  const csvPath = fs.existsSync(DUCKDB_CSV_FILE)
+    ? DUCKDB_CSV_FILE
+    : fs.existsSync(ROOT_DUCKDB_CSV_FILE)
+      ? ROOT_DUCKDB_CSV_FILE
+      : null;
+
+  if (csvPath) {
+    try {
+      const csvText = fs.readFileSync(csvPath, 'utf-8');
+      const csvProducts = parseDuckDbCsv(csvText);
+      for (const cp of csvProducts) {
+        if (!productMap.has(cp.code)) {
+          productMap.set(cp.code, cp);
+        }
+      }
+    } catch {
+      // ignore corrupt CSV
+    }
+  }
+
+  cachedCatalog = Array.from(productMap.values());
+  return cachedCatalog;
+}
 
 export function pickLocalizedText(
   input: RawLocalizedText[] | string | null | undefined
@@ -326,30 +529,6 @@ export function validateOffImageProxyUrl(rawUrl: string): { valid: boolean; url?
     return { valid: false, error: 'Image path does not match Open Food Facts product imagery format.' };
   }
   return { valid: true, url: parsed };
-}
-
-export function loadDatasetCatalog(forceReload = false): DatasetProduct[] {
-  if (cachedCatalog && !forceReload) {
-    return cachedCatalog;
-  }
-
-  if (!fs.existsSync(CURATED_DATASET_FILE)) {
-    cachedCatalog = [];
-    return cachedCatalog;
-  }
-
-  try {
-    const rawText = fs.readFileSync(CURATED_DATASET_FILE, 'utf-8');
-    const parsed = JSON.parse(rawText) as DatasetProduct[];
-    if (Array.isArray(parsed)) {
-      cachedCatalog = parsed;
-      return cachedCatalog;
-    }
-  } catch {
-    // ignore corrupt/empty dataset file
-  }
-  cachedCatalog = [];
-  return cachedCatalog;
 }
 
 export function clearDatasetCatalogCache(): void {

@@ -6,26 +6,29 @@
     "quantity": "70 g",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Plot No. 2, Industrial Area, Tahliwal, Una, Himachal Pradesh - 174301",
+    "manufacturingPlaces": "Plot No. 2, Industrial Area, Tahliwal, Una, HP - 174301",
     "origins": "India",
-    "categoriesText": "Plant-based foods, Cereals and potatoes, Instant noodles, Masala noodles",
-    "ingredientsText": "Refined wheat flour (Maida), Palm oil, Iodised salt, Wheat gluten, Mineral (Calcium carbonate), Thickeners (508, 412), Acidity regulators (501(i), 500(i)) and Humectant (451(i)). Noodle Tastemaker: Hydrolysed groundnut protein, Mixed spices (23.6%) (Dehydrated onion, Coriander powder, Red chilli powder, Turmeric powder, Dried garlic, Cumin powder, Aniseed powder, Fenugreek powder, Ginger powder, Black pepper powder, Clove powder, Nutmeg powder, Cardamom powder), Noodle powder, Sugar, Edible starch, Palm oil, Thickener (508), Caramel salt mix, Acidity regulator (330), Mineral (Ferric pyrophosphate) and Flavour enhancer (635).",
-    "labelsTags": ["en:green-dot-india", "en:fssai"],
-    "scansCount": 1840,
+    "categoriesText": "Instant Masala Noodles",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901058852233\",\"product_name\":\"Maggi 2-Minute Masala Instant Noodles\",\"brand\":\"Nestle Maggi\",\"net_quantity\":\"70 g\",\"mrp\":\"14.00\",\"fssai\":\"10012011000168\",\"origin\":\"India\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901058852233\",\"product_name\":\"Maggi 2-Minute Masala Instant Noodles\",\"brand\":\"Nestle Maggi\",\"net_quantity\":\"70 g\",\"origin\":\"India\",\"manufacturer\":\"Plot No. 2, Industrial Area, Tahliwal, Una, HP - 174301\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/front_en.14.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/front_en.14.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/front_en.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/ingredients_en.14.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/ingredients_en.14.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/105/885/2233/ingredients_en.full.jpg"
       }
     ]
   },
@@ -36,26 +39,29 @@
     "quantity": "250 g",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Parle Biscuits Pvt Ltd, V.S. Khandekar Marg, Vile Parle East, Mumbai - 400057",
+    "manufacturingPlaces": "V.S. Khandekar Marg, Vile Parle East, Mumbai - 400057",
     "origins": "India",
-    "categoriesText": "Snacks, Sweet snacks, Biscuits and cakes, Biscuits, Glucose biscuits",
-    "ingredientsText": "Wheat Flour (67%), Sugar, Refined Palm Oil, Invert Sugar Syrup, Raising Agents [503(ii), 500(ii)], Milk Solids (0.6%), Iodised Salt, Emulsifier [322 or 471], Dough Conditioner [223] and Artificial Flavouring Substances (Vanilla).",
-    "labelsTags": ["en:green-dot-india", "en:fssai"],
-    "scansCount": 2420,
+    "categoriesText": "Glucose Biscuits",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901719114251\",\"product_name\":\"Parle-G Original Glucose Biscuits\",\"brand\":\"Parle\",\"net_quantity\":\"250 g\",\"mrp\":\"25.00\",\"fssai\":\"10013022002253\",\"origin\":\"India\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901719114251\",\"product_name\":\"Parle-G Original Glucose Biscuits\",\"brand\":\"Parle\",\"net_quantity\":\"250 g\",\"origin\":\"India\",\"manufacturer\":\"V.S. Khandekar Marg, Vile Parle East, Mumbai - 400057\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/front_en.10.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/front_en.10.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/front_en.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/ingredients_en.10.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/ingredients_en.10.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/171/911/4251/ingredients_en.full.jpg"
       }
     ]
   },
@@ -66,26 +72,29 @@
     "quantity": "100 g",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Kaira District Co-operative Milk Producers Union Ltd, Anand - 388001, Gujarat",
-    "origins": "Gujarat, India",
-    "categoriesText": "Dairies, Fats, Spreadable fats, Animal fats, Milkfat, Dairy spread, Butter, Salted butters",
-    "ingredientsText": "Butter (Milk Fat 80%), Common Salt (2.5%), Permitted Natural Colour [Annatto (160b)].",
-    "labelsTags": ["en:green-dot-india", "en:fssai"],
-    "scansCount": 1950,
+    "manufacturingPlaces": "Kaira District Co-operative Milk Producers Union Ltd, Anand, Gujarat",
+    "origins": "India",
+    "categoriesText": "Salted Table Butter",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901262010014\",\"product_name\":\"Amul Pasteurised Butter\",\"brand\":\"Amul\",\"net_quantity\":\"100 g\",\"mrp\":\"56.00\",\"fssai\":\"10012021000071\",\"origin\":\"India\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901262010014\",\"product_name\":\"Amul Pasteurised Butter\",\"brand\":\"Amul\",\"net_quantity\":\"100 g\",\"origin\":\"India\",\"manufacturer\":\"Kaira District Co-operative Milk Producers Union Ltd, Anand, Gujarat\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/front_en.8.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/front_en.8.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/front_en.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/ingredients_en.8.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/ingredients_en.8.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/126/201/0014/ingredients_en.full.jpg"
       }
     ]
   },
@@ -96,26 +105,29 @@
     "quantity": "1 kg",
     "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Tata Chemicals Limited, Mithapur - 361345, Devbhoomi Dwarka, Gujarat",
-    "origins": "Gujarat, India",
-    "categoriesText": "Condiments, Salts, Table salts, Iodized salts",
-    "ingredientsText": "Edible Common Salt, Permitted Anti-caking Agent (INS 551), Potassium Iodate.",
-    "labelsTags": ["en:green-dot-india", "en:fssai"],
-    "scansCount": 1580,
+    "manufacturingPlaces": "Tata Chemicals Limited, Mithapur, Gujarat",
+    "origins": "India",
+    "categoriesText": "Iodised Table Salt",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901030382345\",\"product_name\":\"Tata Salt Vacuum Evaporated Iodised Salt\",\"brand\":\"Tata Salt\",\"net_quantity\":\"1 kg\",\"mrp\":\"28.00\",\"fssai\":\"10014026000624\",\"origin\":\"India\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901030382345\",\"product_name\":\"Tata Salt Vacuum Evaporated Iodised Salt\",\"brand\":\"Tata Salt\",\"net_quantity\":\"1 kg\",\"origin\":\"India\",\"manufacturer\":\"Tata Chemicals Limited, Mithapur, Gujarat\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/front_en.6.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/front_en.6.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/front_en.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/ingredients_en.6.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/ingredients_en.6.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/038/2345/ingredients_en.full.jpg"
       }
     ]
   },
@@ -126,26 +138,29 @@
     "quantity": "1 L",
     "category": "beverages",
     "origin": "domestic",
-    "manufacturingPlaces": "Dabur India Limited, Unit-2, Plot No. 4, Sector 2, IIE Pantnagar, US Nagar, Uttarakhand - 263153",
+    "manufacturingPlaces": "Dabur India Ltd, IIE Pantnagar, US Nagar, Uttarakhand",
     "origins": "India",
-    "categoriesText": "Beverages, Plant-based beverages, Fruit-based beverages, Juices and nectars, Fruit nectars, Mango nectars",
-    "ingredientsText": "Water, Mango Pulp (20%), Alphonso Mango Pulp (5%), Sugar, Acidity Regulator (INS 330), Stabilizer (INS 440), Antioxidant (INS 300).",
-    "labelsTags": ["en:green-dot-india", "en:fssai"],
-    "scansCount": 1120,
+    "categoriesText": "Alphonso Mango Nectar",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901725181223\",\"product_name\":\"Real Fruit Power Alphonso Mango Nectar\",\"brand\":\"Dabur Real\",\"net_quantity\":\"1 L\",\"mrp\":\"125.00\",\"fssai\":\"10012012000109\",\"origin\":\"India\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901725181223\",\"product_name\":\"Real Fruit Power Alphonso Mango Nectar\",\"brand\":\"Dabur Real\",\"net_quantity\":\"1 L\",\"origin\":\"India\",\"manufacturer\":\"Dabur India Ltd, IIE Pantnagar, US Nagar, Uttarakhand\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/front_en.12.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/front_en.12.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/front_en.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/ingredients_en.12.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/ingredients_en.12.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/172/518/1223/ingredients_en.full.jpg"
       }
     ]
   },
@@ -154,28 +169,31 @@
     "productName": "Red Label Natural Care Spiced Tea",
     "brands": "Brooke Bond Red Label",
     "quantity": "500 g",
-    "category": "beverages",
+    "category": "packaged_food",
     "origin": "domestic",
-    "manufacturingPlaces": "Hindustan Unilever Limited, B-9, Industrial Area, UPSIDC, Salempur, Hathras - 204102, UP",
+    "manufacturingPlaces": "Hindustan Unilever Ltd, UPSIDC, Salempur, UP",
     "origins": "India",
-    "categoriesText": "Beverages, Plant-based beverages, Hot beverages, Teas, Spiced teas, Masala chai",
-    "ingredientsText": "Tea, Flavours of Cardamom, Ginger, Tulsi, Ashwagandha and Mulethi (Natural Flavours and Natural Flavouring Substances).",
-    "labelsTags": ["en:green-dot-india", "en:fssai"],
-    "scansCount": 980,
+    "categoriesText": "Spiced Masala Chai",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"8901030704987\",\"product_name\":\"Red Label Natural Care Spiced Tea\",\"brand\":\"Brooke Bond Red Label\",\"net_quantity\":\"500 g\",\"mrp\":\"290.00\",\"fssai\":\"10012063000134\",\"origin\":\"India\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"8901030704987\",\"product_name\":\"Red Label Natural Care Spiced Tea\",\"brand\":\"Brooke Bond Red Label\",\"net_quantity\":\"500 g\",\"origin\":\"India\",\"manufacturer\":\"Hindustan Unilever Ltd, UPSIDC, Salempur, UP\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/front_en.11.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/front_en.11.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/front_en.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/ingredients_en.11.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/ingredients_en.11.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/103/070/4987/ingredients_en.full.jpg"
       }
     ]
   },
@@ -190,7 +208,10 @@
     "origins": "India",
     "categoriesText": "Beauty, Hygiene, Body hygiene, Shower and bath, Shower gels and body wash",
     "ingredientsText": "Water, Cocamidopropyl Betaine, Sodium Methyl Lauroyl Taurate, Sodium Cocoyl Isethionate, Glycerin, Fragrance, Stearic Acid, Glycol Distearate, Lauric Acid, Carbomer, Phenoxyethanol, Sodium Benzoate, Sodium Hydroxide.",
-    "labelsTags": ["en:fssai-exempt", "en:cosmetic-rules"],
+    "labelsTags": [
+      "en:fssai-exempt",
+      "en:cosmetic-rules"
+    ],
     "scansCount": 850,
     "sourceSplit": "beauty.parquet",
     "qrGroundTruthJson": "{\"barcode\":\"8901030012349\",\"product_name\":\"Dove Deep Moisture Nourishing Body Wash\",\"brand\":\"Dove\",\"net_quantity\":\"190 ml\",\"mrp\":\"160.00\",\"origin\":\"India\"}",
@@ -211,31 +232,100 @@
   },
   {
     "code": "7622210287412",
-    "productName": "Ferrero Rocher Hazelnut Chocolates (16 Pieces)",
+    "productName": "Ferrero Rocher Hazelnut Chocolates",
     "brands": "Ferrero Rocher",
     "quantity": "200 g",
     "category": "imported_goods",
     "origin": "imported",
-    "manufacturingPlaces": "Ferrero Industriale Italia S.r.l., Piazzale Pietro Ferrero 1, 12051 Alba (CN), Italy",
+    "manufacturingPlaces": "Ferrero Industriale Italia S.r.l., Alba, Italy",
     "origins": "Italy",
-    "categoriesText": "Snacks, Sweet snacks, Chocolates, Pralines, Hazelnut chocolates, Imported confectionery",
-    "ingredientsText": "Milk Chocolate (30%) (Sugar, Cocoa Butter, Cocoa Mass, Skimmed Milk Powder, Anhydrous Milkfat, Emulsifier: Lecithins [Soy], Flavouring: Vanillin), Hazelnuts (28.5%), Sugar, Palm Oil, Wheat Flour, Whey Powder, Fat-Reduced Cocoa Powder, Emulsifier: Lecithins (Soy), Raising Agent (Sodium Bicarbonate), Salt, Vanillin.",
-    "labelsTags": ["en:green-dot-india", "en:fssai", "en:imported"],
-    "scansCount": 1420,
+    "categoriesText": "Hazelnut Chocolates",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
     "sourceSplit": "food.parquet",
-    "qrGroundTruthJson": "{\"barcode\":\"7622210287412\",\"product_name\":\"Ferrero Rocher Hazelnut Chocolates (16 Pieces)\",\"brand\":\"Ferrero Rocher\",\"net_quantity\":\"200 g\",\"mrp\":\"595.00\",\"fssai\":\"10012022000277\",\"origin\":\"Italy\",\"importer\":\"Ferrero India Pvt Ltd, Pune\"}",
+    "qrGroundTruthJson": "{\"barcode\":\"7622210287412\",\"product_name\":\"Ferrero Rocher Hazelnut Chocolates\",\"brand\":\"Ferrero Rocher\",\"net_quantity\":\"200 g\",\"origin\":\"Italy\",\"manufacturer\":\"Ferrero Industriale Italia S.r.l., Alba, Italy\"}",
     "images": [
       {
         "side": "front",
         "key": "front_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/front_en.9.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/front_en.9.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/front_en.full.jpg"
       },
       {
         "side": "back",
         "key": "ingredients_en",
-        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/ingredients_en.9.400.jpg",
-        "fullUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/ingredients_en.9.full.jpg"
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/762/221/028/7412/ingredients_en.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901063142077",
+    "productName": "Haldiram's Nagpur Aloo Bhujia",
+    "brands": "Haldiram's",
+    "quantity": "150 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": "Haldiram Snacks Pvt Ltd, Sector 68, Noida, UP",
+    "origins": "India",
+    "categoriesText": "Spicy Potato & Gram Flour Snack",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901063142077\",\"product_name\":\"Haldiram's Nagpur Aloo Bhujia\",\"brand\":\"Haldiram's\",\"net_quantity\":\"150 g\",\"origin\":\"India\",\"manufacturer\":\"Haldiram Snacks Pvt Ltd, Sector 68, Noida, UP\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/front_en.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/106/314/2077/ingredients_en.full.jpg"
+      }
+    ]
+  },
+  {
+    "code": "8901207010116",
+    "productName": "Dabur 100% Pure Honey",
+    "brands": "Dabur",
+    "quantity": "250 g",
+    "category": "packaged_food",
+    "origin": "domestic",
+    "manufacturingPlaces": "Dabur India Ltd, Baddi, Solan, Himachal Pradesh",
+    "origins": "India",
+    "categoriesText": "Pure Natural Honey",
+    "ingredientsText": null,
+    "labelsTags": [
+      "en:fssai",
+      "en:green-dot-india"
+    ],
+    "scansCount": 150,
+    "sourceSplit": "food.parquet",
+    "qrGroundTruthJson": "{\"barcode\":\"8901207010116\",\"product_name\":\"Dabur 100% Pure Honey\",\"brand\":\"Dabur\",\"net_quantity\":\"250 g\",\"origin\":\"India\",\"manufacturer\":\"Dabur India Ltd, Baddi, Solan, Himachal Pradesh\"}",
+    "images": [
+      {
+        "side": "front",
+        "key": "front_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/front_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/front_en.full.jpg"
+      },
+      {
+        "side": "back",
+        "key": "ingredients_en",
+        "thumbUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/ingredients_en.400.jpg",
+        "fullUrl": "https://images.openfoodfacts.org/images/products/890/120/701/0116/ingredients_en.full.jpg"
       }
     ]
   }
