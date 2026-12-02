@@ -33,6 +33,7 @@ import type {
   UserRole,
 } from '../shared/types';
 import { fetchApiJson } from '../utils/api';
+import { useLanguage } from '../utils/languageContext';
 import { downloadCompliancePdf, downloadJsonReport } from '../utils/pdfReport';
 import { EvidenceImageViewer } from './EvidenceImageViewer';
 import { ReportPieChart } from './ReportPieChart';
@@ -85,6 +86,7 @@ export function InspectionReportView({
   onAnalysisUpdated,
   onFileComplaint,
 }: InspectionReportViewProps) {
+  const { t } = useLanguage();
   const findingsSectionRef = useRef<HTMLElement | null>(null);
   const [filter, setFilter] = useState<FilterTab>('ALL');
   const [selectedResultId, setSelectedResultId] = useState<string | null>(() =>
@@ -210,7 +212,7 @@ export function InspectionReportView({
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back</span>
+            <span dir="auto">{t('backToReportsBtn')}</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -295,8 +297,8 @@ export function InspectionReportView({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <AlertOctagon className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" />
-              <h2 className="text-base font-extrabold text-red-950 dark:text-red-100">
-                Customer &amp; Public Safety Notices ({publicNotices.length})
+              <h2 dir="auto" className="text-base font-extrabold text-red-950 dark:text-red-100">
+                {t('publicNoticesHeading')} ({publicNotices.length})
               </h2>
             </div>
             <span className="text-xs font-bold uppercase tracking-wider text-red-800 dark:text-red-300">
@@ -394,8 +396,8 @@ export function InspectionReportView({
               <div className="flex items-center gap-2.5">
                 <HeartPulse className="w-5 h-5 text-teal-700 dark:text-teal-400" />
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                    Nutrition &amp; Product Health Score
+                  <h2 dir="auto" className="text-lg font-extrabold text-slate-900 dark:text-white">
+                    {t('healthScoreLabel')}
                   </h2>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     Per 100g / 100ml nutritional profile &amp; FSSAI HFSS thresholds
@@ -508,9 +510,9 @@ export function InspectionReportView({
                 <div className="flex items-center gap-2.5">
                   <Scale className="w-5 h-5 text-rose-700 dark:text-rose-400" />
                   <div>
-                    <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                    <h2 dir="auto" className="text-lg font-extrabold text-slate-900 dark:text-white">
                       {role === 'inspector'
-                        ? 'Inspector FSSL / FSSAI & Food Safety Rules'
+                        ? t('fsslRulesHeading')
                         : 'FSSAI / FSSL Food Safety Declarations'}
                     </h2>
                     <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -653,8 +655,8 @@ export function InspectionReportView({
               <div className="flex items-center gap-2.5">
                 <Building2 className="w-5 h-5 text-indigo-700 dark:text-indigo-400" />
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                    Company Published Standard Verification
+                  <h2 dir="auto" className="text-lg font-extrabold text-slate-900 dark:text-white">
+                    {t('companyStandardHeading')}
                   </h2>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     {companyStandardMatch.summary}
@@ -742,8 +744,8 @@ export function InspectionReportView({
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs"
           >
             <div className="px-5 py-4 bg-gradient-to-r from-indigo-50/70 to-blue-50/40 dark:from-indigo-950/40 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                Rule Findings ({filteredResults.length})
+              <h2 dir="auto" className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                {t('ruleFindingsHeading')} ({filteredResults.length})
               </h2>
               <div className="flex items-center gap-1 p-1 bg-indigo-100/70 dark:bg-slate-800 rounded-xl overflow-x-auto max-w-full">
                 {(['ALL', 'FAIL', 'UNVERIFIED', 'WARNING', 'PASS'] as FilterTab[]).map((tab) => (

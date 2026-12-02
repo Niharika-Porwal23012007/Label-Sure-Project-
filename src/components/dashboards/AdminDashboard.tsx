@@ -20,7 +20,12 @@ import type {
   SmartNotification,
 } from '../../shared/types';
 import type { AppTheme } from '../../utils/theme';
-import { ComplaintsView, type ComplaintPrefill } from '../ComplaintsView';
+import { useLanguage } from '../../utils/languageContext';
+import {
+  buildComplaintPrefillFromAnalysis,
+  ComplaintsView,
+  type ComplaintPrefill,
+} from '../ComplaintsView';
 import { FeatureShowcase } from '../FeatureShowcase';
 import { HistoryView } from '../HistoryView';
 import { InspectionReportView } from '../InspectionReportView';
@@ -80,6 +85,7 @@ export function AdminDashboard({
   const [activeView, setActiveView] = useState<AdminViewTab>('overview');
   const [complaintPrefill, setComplaintPrefill] = useState<ComplaintPrefill | null>(null);
   const [highlightedComplaintId, setHighlightedComplaintId] = useState<string | null>(null);
+  const { t } = useLanguage();
 
   const roleSpec = getRoleSpec('maintainer');
   const unreadAlertsCount = notifications.filter((n) => !n.read).length;
@@ -98,20 +104,7 @@ export function AdminDashboard({
   }
 
   function handleFileComplaintFromReport(analysis: AnalysisRecord) {
-    const failedRuleSummaries = analysis.ruleResults
-      .filter((r) => r.status === 'FAIL' || r.status === 'UNVERIFIED')
-      .map((r) => `${r.ruleId}: ${r.detected}`)
-      .slice(0, 3)
-      .join('; ');
-    setComplaintPrefill({
-      productName: analysis.productContext.productNameHint || 'Packaged Commodity',
-      category: analysis.productContext.category,
-      location: analysis.productContext.location,
-      linkedAnalysisId: analysis.analysisId,
-      description: failedRuleSummaries
-        ? `Registry record ${analysis.analysisId} flagged: ${failedRuleSummaries}`
-        : `Escalated from audit registry ${analysis.analysisId}.`,
-    });
+    setComplaintPrefill(buildComplaintPrefillFromAnalysis(analysis));
     onSelectAnalysis(null);
     setActiveView('complaints');
   }
@@ -135,31 +128,31 @@ export function AdminDashboard({
   const navItems: Array<DashboardNavItem<AdminViewTab>> = [
     {
       id: 'overview',
-      label: 'National Overview',
+      label: t('navOverview'),
       icon: <LayoutDashboard className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />,
     },
     {
       id: 'monitoring',
-      label: roleSpec.navLabels.monitoring || 'Monitoring',
+      label: t('navMonitoring'),
       icon: <Activity className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" />,
       badge: unreadAlertsCount > 0 ? unreadAlertsCount : null,
       badgeAlert: unreadAlertsCount > 0,
     },
     {
       id: 'history',
-      label: roleSpec.navLabels.history || 'Audit Registry',
+      label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400" />,
       badge: analyses.length,
     },
     {
       id: 'complaints',
-      label: roleSpec.navLabels.complaints || 'Complaints',
+      label: t('navComplaints'),
       icon: <MessageSquareWarning className="w-5 h-5 shrink-0 text-orange-600 dark:text-orange-400" />,
       badge: openComplaintsCount,
     },
     {
       id: 'rules',
-      label: roleSpec.navLabels.rules || 'Rules',
+      label: t('navRules'),
       icon: <BookOpenCheck className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />,
       badge: ruleSetVersions.length,
     },
@@ -175,7 +168,7 @@ export function AdminDashboard({
       isDetailViewOpen={Boolean(selectedAnalysis)}
       onSelectView={navigateTo}
       navItems={navItems}
-      primaryCta={{ label: 'Manage Rules', onClick: () => navigateTo('rules') }}
+      primaryCta={{ label: t('navRules'), onClick: () => navigateTo('rules') }}
       activeVersionId={activeVersionId}
       accessSummary={roleSpec.accessSummary}
     >
@@ -407,6 +400,7 @@ export function AdminDashboard({
         <HistoryView
           role="maintainer"
           analyses={analyses}
+          complaints={complaints}
           isLoading={isLoadingHistory}
           onSelectAnalysis={(a) => onSelectAnalysis(a)}
           onDeleteAnalysis={onDeleteAnalysis}

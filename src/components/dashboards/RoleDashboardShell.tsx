@@ -10,8 +10,10 @@ import {
   X,
 } from 'lucide-react';
 import type { UserIdentity } from '../../shared/authTypes';
+import { useLanguage } from '../../utils/languageContext';
 import type { AppTheme } from '../../utils/theme';
 import { DirectionOfUseModal } from '../DirectionOfUseModal';
+import { LanguageSelector } from '../LanguageSelector';
 
 export interface DashboardNavItem<T extends string> {
   id: T;
@@ -105,6 +107,7 @@ export function RoleDashboardShell<T extends string>({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [isDirectionModalOpen, setIsDirectionModalOpen] = useState(false);
+  const { t } = useLanguage();
 
   const defaultView = navItems[0]?.id ?? activeView;
 
@@ -123,14 +126,14 @@ export function RoleDashboardShell<T extends string>({
       />
 
       {/* Top Bar */}
-      <header className="h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-4 lg:gap-8 sticky top-0 z-30">
+      <header className="h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-2.5 sm:px-5 lg:px-6 flex items-center justify-between gap-2 lg:gap-4 sticky top-0 z-30">
         {/* Zone 1: Brand Wordmark */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label="Toggle navigation menu"
-            className="lg:hidden p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg"
+            className="lg:hidden p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -140,7 +143,7 @@ export function RoleDashboardShell<T extends string>({
               e.preventDefault();
               handleNavClick(defaultView);
             }}
-            className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-2.5"
+            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-2"
           >
             <span
               className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shadow-xs shrink-0 ${getToneGradientClass(
@@ -156,7 +159,7 @@ export function RoleDashboardShell<T extends string>({
         {/* Zone 2: Dedicated Role Navigation Links */}
         <nav
           aria-label="Primary"
-          className="hidden md:flex items-center gap-5 lg:gap-6 text-[15px] font-medium text-slate-600 dark:text-slate-300 overflow-x-auto"
+          className="hidden md:flex items-center gap-3 lg:gap-4 text-xs lg:text-[13px] font-medium text-slate-600 dark:text-slate-300 min-w-0 flex-1 justify-center overflow-x-auto"
         >
           {navItems.map((item) => {
             const active = activeView === item.id && !isDetailViewOpen;
@@ -175,8 +178,9 @@ export function RoleDashboardShell<T extends string>({
           })}
         </nav>
 
-        {/* Zone 3: Theme, Profile & Primary Action */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3: Language Switcher, Theme, Profile & Primary Action */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <LanguageSelector variant="header" testId="dashboard-language-select" />
           <button
             type="button"
             onClick={onToggleTheme}
@@ -247,7 +251,7 @@ export function RoleDashboardShell<T extends string>({
                     className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium transition-colors"
                   >
                     <BookOpen className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
-                    <span>Directions of Use &amp; SOP</span>
+                    <span dir="auto">{t('directionOfUseBtn')}</span>
                   </button>
 
                   <button
@@ -259,7 +263,7 @@ export function RoleDashboardShell<T extends string>({
                     className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-700 dark:text-red-400 font-semibold flex items-center gap-2 transition-colors"
                   >
                     <LogOut className="w-4 h-4 text-red-600 dark:text-red-400" />
-                    <span>Sign Out to Login Gateway</span>
+                    <span dir="auto">{t('signOutBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -282,7 +286,7 @@ export function RoleDashboardShell<T extends string>({
       <div className="flex-1 flex relative">
         <aside
           className={`${
-            mobileMenuOpen ? 'fixed inset-y-16 left-0 z-20 flex' : 'hidden'
+            mobileMenuOpen ? 'fixed inset-y-16 left-0 z-20 flex overflow-y-auto' : 'hidden'
           } lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:overflow-y-auto lg:flex w-64 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-r border-slate-200 dark:border-slate-800 p-5 flex-col justify-between`}
         >
           <div className="space-y-6">
@@ -364,8 +368,12 @@ export function RoleDashboardShell<T extends string>({
                   className="w-full py-1.5 px-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-400" />
-                  <span>Direction of Use</span>
+                  <span dir="auto">{t('directionOfUseBtn')}</span>
                 </button>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl">
+                <LanguageSelector variant="sidebar" testId="dashboard-language-select" />
               </div>
 
               <button
@@ -374,7 +382,7 @@ export function RoleDashboardShell<T extends string>({
                 className="w-full py-2 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200/70 dark:border-red-900/60 rounded-lg transition-colors flex items-center justify-center gap-1.5"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
+                <span dir="auto">{t('signOutBtn')}</span>
               </button>
             </div>
           </div>

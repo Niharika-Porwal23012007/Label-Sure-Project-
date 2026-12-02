@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { PieChart as PieChartIcon, RotateCcw } from 'lucide-react';
 import { computePieChartSegments, type PieSegment } from '../shared/productIntelligence';
 import type { ComplianceStatus, RuleEvaluationResult } from '../shared/types';
+import { useLanguage } from '../utils/languageContext';
 
 export type ReportFilterStatus = 'ALL' | ComplianceStatus;
 
@@ -72,6 +73,7 @@ export function ReportPieChart({
   activeFilter,
   onSelectFilter,
 }: ReportPieChartProps) {
+  const { t } = useLanguage();
   const segments = useMemo(() => computePieChartSegments(ruleResults), [ruleResults]);
   const nonZeroSegments = segments.filter((s) => s.count > 0);
   const total = ruleResults.length;
@@ -95,8 +97,8 @@ export function ReportPieChart({
             <PieChartIcon className="w-5 h-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 id="report-pie-heading" className="text-lg font-bold text-slate-900 dark:text-white">
-              Compliance Breakdown Pie Chart
+            <h2 id="report-pie-heading" dir="auto" className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('pieChartHeading')}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               Click any slice or category below to open its exact rules in the findings table

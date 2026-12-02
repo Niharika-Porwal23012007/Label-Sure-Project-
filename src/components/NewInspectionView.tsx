@@ -29,6 +29,7 @@ import type {
 import { MAX_IMAGE_SIZE_BYTES } from '../shared/validation';
 import { fetchApiJson, pollAnalysisUntilComplete } from '../utils/api';
 import { detectStandingLocation } from '../utils/geoLocationClient';
+import { useLanguage } from '../utils/languageContext';
 import {
   MAX_TOTAL_UPLOAD_BYTES,
   optimizeImagesForUploadBatch,
@@ -89,6 +90,7 @@ export function NewInspectionView({
   onAnalysisCompleted,
   onNavigateTab,
 }: NewInspectionViewProps) {
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadSectionRef = useRef<HTMLDivElement | null>(null);
   const [productNameHint, setProductNameHint] = useState('');
@@ -557,9 +559,10 @@ export function NewInspectionView({
               <div className="flex items-center justify-between gap-2 mb-2">
                 <label
                   htmlFor="inspection-city"
+                  dir="auto"
                   className="text-sm font-medium text-slate-800 dark:text-slate-200"
                 >
-                  Standing Inspection Location
+                  {t('standingGpsHeading')}
                 </label>
                 <button
                   type="button"
@@ -867,7 +870,7 @@ export function NewInspectionView({
                 ) : (
                   <>
                     <ShieldCheck className="w-5 h-5" />
-                    <span>{roleSpec.inspectPageCopy.submitLabel}</span>
+                    <span dir="auto">{t('runScreeningBtn')}</span>
                   </>
                 )}
               </button>

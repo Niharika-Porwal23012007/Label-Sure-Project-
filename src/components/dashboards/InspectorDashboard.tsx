@@ -21,7 +21,12 @@ import type {
   SmartNotification,
 } from '../../shared/types';
 import type { AppTheme } from '../../utils/theme';
-import { ComplaintsView, type ComplaintPrefill } from '../ComplaintsView';
+import { useLanguage } from '../../utils/languageContext';
+import {
+  buildComplaintPrefillFromAnalysis,
+  ComplaintsView,
+  type ComplaintPrefill,
+} from '../ComplaintsView';
 import { FeatureShowcase } from '../FeatureShowcase';
 import { HistoryView } from '../HistoryView';
 import { InspectionReportView } from '../InspectionReportView';
@@ -78,6 +83,7 @@ export function InspectorDashboard({
   const [activeView, setActiveView] = useState<InspectorViewTab>('overview');
   const [complaintPrefill, setComplaintPrefill] = useState<ComplaintPrefill | null>(null);
   const [highlightedComplaintId, setHighlightedComplaintId] = useState<string | null>(null);
+  const { t } = useLanguage();
 
   const roleSpec = getRoleSpec('inspector');
   const unreadAlertsCount = notifications.filter((n) => !n.read).length;
@@ -108,20 +114,7 @@ export function InspectorDashboard({
   }
 
   function handleFileComplaintFromReport(analysis: AnalysisRecord) {
-    const failedRuleSummaries = analysis.ruleResults
-      .filter((r) => r.status === 'FAIL' || r.status === 'UNVERIFIED')
-      .map((r) => `${r.ruleId}: ${r.detected}`)
-      .slice(0, 3)
-      .join('; ');
-    setComplaintPrefill({
-      productName: analysis.productContext.productNameHint || 'Packaged Commodity',
-      category: analysis.productContext.category,
-      location: analysis.productContext.location,
-      linkedAnalysisId: analysis.analysisId,
-      description: failedRuleSummaries
-        ? `Field inspection ${analysis.analysisId} flagged: ${failedRuleSummaries}`
-        : `Reported from field inspection ${analysis.analysisId}.`,
-    });
+    setComplaintPrefill(buildComplaintPrefillFromAnalysis(analysis));
     onSelectAnalysis(null);
     setActiveView('complaints');
   }
@@ -152,30 +145,30 @@ export function InspectorDashboard({
   const navItems: Array<DashboardNavItem<InspectorViewTab>> = [
     {
       id: 'overview',
-      label: 'Inspector Desk',
+      label: t('navOverview'),
       icon: <LayoutDashboard className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400" />,
     },
     {
       id: 'inspect',
-      label: roleSpec.navLabels.inspect || 'New Inspection',
+      label: t('navInspect'),
       icon: <FilePlus2 className="w-5 h-5 shrink-0 text-indigo-600 dark:text-indigo-400" />,
     },
     {
       id: 'history',
-      label: roleSpec.navLabels.history || 'Reports',
+      label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-sky-600 dark:text-sky-400" />,
       badge: analyses.length,
     },
     {
       id: 'monitoring',
-      label: roleSpec.navLabels.monitoring || 'Monitoring',
+      label: t('navMonitoring'),
       icon: <Activity className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" />,
       badge: unreadAlertsCount > 0 ? unreadAlertsCount : null,
       badgeAlert: unreadAlertsCount > 0,
     },
     {
       id: 'complaints',
-      label: roleSpec.navLabels.complaints || 'Complaints',
+      label: t('navComplaints'),
       icon: <MessageSquareWarning className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />,
       badge: openComplaints.length,
     },
@@ -191,7 +184,7 @@ export function InspectorDashboard({
       isDetailViewOpen={Boolean(selectedAnalysis)}
       onSelectView={navigateTo}
       navItems={navItems}
-      primaryCta={{ label: 'Start Inspection', onClick: () => navigateTo('inspect') }}
+      primaryCta={{ label: t('startInspectionBtn'), onClick: () => navigateTo('inspect') }}
       activeVersionId={activeVersionId}
       accessSummary={roleSpec.accessSummary}
     >
@@ -226,7 +219,7 @@ export function InspectorDashboard({
                 className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-blue-950 bg-white hover:bg-blue-50 rounded-xl shadow-xs transition-colors whitespace-nowrap"
               >
                 <Camera className="w-4 h-4" />
-                <span>Start Field Inspection</span>
+                <span dir="auto">{t('startInspectionBtn')}</span>
               </button>
               <button
                 type="button"
@@ -432,6 +425,7 @@ export function InspectorDashboard({
         <HistoryView
           role="inspector"
           analyses={analyses}
+          complaints={complaints}
           isLoading={isLoadingHistory}
           onSelectAnalysis={(a) => onSelectAnalysis(a)}
           onDeleteAnalysis={onDeleteAnalysis}

@@ -33,6 +33,7 @@ import type {
 import { MAX_IMAGE_SIZE_BYTES } from '../shared/validation';
 import { fetchApiJson } from '../utils/api';
 import { detectStandingLocation } from '../utils/geoLocationClient';
+import { useLanguage } from '../utils/languageContext';
 import { WebcamCapturePanel } from './WebcamCapturePanel';
 
 export interface ComplaintPrefill {
@@ -59,7 +60,7 @@ export function buildComplaintPrefillFromAnalysis(analysis: AnalysisRecord): Com
     (r) => (r.humanReview ? r.humanReview.decision : r.status) === 'FAIL' || r.status === 'UNVERIFIED'
   );
 
-  let issueType: ComplaintIssueType = 'missing_mandatory_declaration';
+  let issueType: ComplaintIssueType = 'missing_declarations';
   if (failedRules.some((r) => r.ruleId.startsWith('FSSAI'))) {
     issueType = 'misplaced_fssai';
   } else if (
@@ -123,6 +124,7 @@ export function ComplaintsView({
   onComplaintCreated,
   onComplaintUpdated,
 }: ComplaintsViewProps) {
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [productName, setProductName] = useState('');
@@ -433,8 +435,8 @@ export function ComplaintsView({
           <div className="px-6 py-4 bg-gradient-to-r from-rose-50 to-amber-50/70 dark:from-rose-950/45 dark:to-slate-900 border-b border-rose-100 dark:border-slate-800 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Landmark className="w-5 h-5 text-rose-700 dark:text-rose-400 shrink-0" />
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                Pre-Fill &amp; Redirect to Govt Portal
+              <h2 dir="auto" className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                {t('govtComplaintCardTitle')}
               </h2>
             </div>
             {linkedAnalysisId && (
@@ -538,7 +540,7 @@ export function ComplaintsView({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
                 <label
                   htmlFor="cmp-mrp"
@@ -575,7 +577,7 @@ export function ComplaintsView({
                   className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
                 />
               </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <label
                   htmlFor="cmp-fssai"
                   className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
@@ -608,9 +610,10 @@ export function ComplaintsView({
               <div className="flex items-center justify-between gap-2 mb-2">
                 <label
                   htmlFor="cmp-city"
+                  dir="auto"
                   className="text-sm font-semibold text-slate-800 dark:text-slate-200"
                 >
-                  Standing GPS Location
+                  {t('standingGpsHeading')}
                 </label>
                 <button
                   type="button"
@@ -844,7 +847,7 @@ export function ComplaintsView({
               ) : (
                 <>
                   <Landmark className="w-5 h-5" />
-                  <span>1-Click Pre-Fill &amp; Redirect to Govt Portal</span>
+                  <span dir="auto">{t('oneClickGovtRedirectBtn')}</span>
                 </>
               )}
             </button>

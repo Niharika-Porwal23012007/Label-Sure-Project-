@@ -215,8 +215,17 @@ export function HistoryView({
                           ? `${insights.nutritionProfile.healthScore}/100 · Grade ${insights.nutritionProfile.nutriGrade}`
                           : 'Non-Food'}
                       </span>
-                      <span className="font-mono font-bold px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-900 dark:text-indigo-200">
-                        Std: {insights.companyStandardMatch.overallMatchStatus}
+                      <span
+                        className={`font-mono font-bold px-2 py-0.5 rounded ${
+                          insights.companyStandardMatch.overallMatchStatus === 'PARTIAL_MISMATCH'
+                            ? 'bg-rose-100 dark:bg-rose-950 text-rose-900 dark:text-rose-200'
+                            : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-900 dark:text-indigo-200'
+                        }`}
+                      >
+                        Std:{' '}
+                        {insights.companyStandardMatch.overallMatchStatus === 'PARTIAL_MISMATCH'
+                          ? 'MISMATCH'
+                          : insights.companyStandardMatch.overallMatchStatus}
                       </span>
                       <span className="font-mono font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200">
                         {complaintCount} Complaint{complaintCount === 1 ? '' : 's'}

@@ -9,11 +9,17 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { UserIdentity } from '../../shared/authTypes';
+import { getEnrichedAnalysisInsights } from '../../shared/productIntelligence';
 import { getRoleSpec } from '../../shared/rolePermissions';
 import { CATEGORY_LABELS } from '../../shared/rules';
 import type { AnalysisRecord, ConsumerComplaint } from '../../shared/types';
 import type { AppTheme } from '../../utils/theme';
-import { ComplaintsView, type ComplaintPrefill } from '../ComplaintsView';
+import { useLanguage } from '../../utils/languageContext';
+import {
+  buildComplaintPrefillFromAnalysis,
+  ComplaintsView,
+  type ComplaintPrefill,
+} from '../ComplaintsView';
 import { FeatureShowcase } from '../FeatureShowcase';
 import { HistoryView } from '../HistoryView';
 import { InspectionReportView } from '../InspectionReportView';
@@ -62,6 +68,7 @@ export function PublicDashboard({
   const [activeView, setActiveView] = useState<PublicViewTab>('overview');
   const [complaintPrefill, setComplaintPrefill] = useState<ComplaintPrefill | null>(null);
   const [highlightedComplaintId, setHighlightedComplaintId] = useState<string | null>(null);
+  const { t } = useLanguage();
 
   const roleSpec = getRoleSpec('public');
   const flaggedReports = useMemo(
@@ -78,20 +85,7 @@ export function PublicDashboard({
   }
 
   function handleFileComplaintFromReport(analysis: AnalysisRecord) {
-    const failedRuleSummaries = analysis.ruleResults
-      .filter((r) => r.status === 'FAIL' || r.status === 'UNVERIFIED')
-      .map((r) => `${r.ruleId}: ${r.detected}`)
-      .slice(0, 3)
-      .join('; ');
-    setComplaintPrefill({
-      productName: analysis.productContext.productNameHint || 'Packaged Commodity',
-      category: analysis.productContext.category,
-      location: analysis.productContext.location,
-      linkedAnalysisId: analysis.analysisId,
-      description: failedRuleSummaries
-        ? `Public report ${analysis.analysisId} flagged: ${failedRuleSummaries}`
-        : `Reported from public report ${analysis.analysisId}.`,
-    });
+    setComplaintPrefill(buildComplaintPrefillFromAnalysis(analysis));
     onSelectAnalysis(null);
     setActiveView('complaints');
   }
@@ -99,18 +93,18 @@ export function PublicDashboard({
   const navItems: Array<DashboardNavItem<PublicViewTab>> = [
     {
       id: 'overview',
-      label: 'Consumer Home',
+      label: t('navOverview'),
       icon: <LayoutDashboard className="w-5 h-5 shrink-0 text-violet-600 dark:text-violet-400" />,
     },
     {
       id: 'history',
-      label: roleSpec.navLabels.history || 'Public Reports',
+      label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400" />,
       badge: analyses.length,
     },
     {
       id: 'complaints',
-      label: roleSpec.navLabels.complaints || 'File Complaints',
+      label: t('navComplaints'),
       icon: <MessageSquareWarning className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />,
       badge: openComplaintsCount,
     },
@@ -126,7 +120,7 @@ export function PublicDashboard({
       isDetailViewOpen={Boolean(selectedAnalysis)}
       onSelectView={navigateTo}
       navItems={navItems}
-      primaryCta={{ label: 'File Complaint', onClick: () => navigateTo('complaints') }}
+      primaryCta={{ label: t('fileComplaintBtn'), onClick: () => navigateTo('complaints') }}
       activeVersionId={activeVersionId}
       accessSummary={roleSpec.accessSummary}
     >
@@ -161,7 +155,7 @@ export function PublicDashboard({
                 className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-violet-950 bg-white hover:bg-violet-50 rounded-xl shadow-xs transition-colors whitespace-nowrap"
               >
                 <FileText className="w-4 h-4" />
-                <span>Browse Public Reports</span>
+                <span dir="auto">{t('browseReportsBtn')}</span>
               </button>
               <button
                 type="button"
@@ -169,7 +163,7 @@ export function PublicDashboard({
                 className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap"
               >
                 <MessageSquareWarning className="w-4 h-4" />
-                <span>File Consumer Complaint</span>
+                <span dir="auto">{t('fileComplaintBtn')}</span>
               </button>
             </div>
           </section>
@@ -240,32 +234,60 @@ export function PublicDashboard({
                 </div>
               ) : (
                 <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {analyses.slice(0, 5).map((item) => (
-                    <div
-                      key={item.analysisId}
-                      className="py-3 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
-                          {item.productContext.productNameHint || 'Packaged Commodity'}
+                  {analyses.slice(0, 5).map((item) => {
+                    const ins = getEnrichedAnalysisInsights(item);
+                    const matchedCount = complaints.filter(
+                      (c) =>
+                        c.linkedAnalysisId === item.analysisId ||
+                        c.productName
+                          .toLowerCase()
+                          .includes(
+                            (item.productContext.productNameHint || '').toLowerCase().split(' ')[0]
+                          )
+                    ).length;
+                    return (
+                      <div
+                        key={item.analysisId}
+                        className={`py-3 px-2 rounded-lg flex items-center justify-between gap-3 ${
+                          item.overallStatus === 'FAIL' ? 'bg-rose-50/70 dark:bg-rose-950/25' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                            {item.productContext.productNameHint || 'Packaged Commodity'}
+                          </div>
+                          <div className="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
+                            <span>{CATEGORY_LABELS[item.productContext.category]}</span>
+                            <span>·</span>
+                            <span className="font-mono font-bold text-teal-700 dark:text-teal-300">
+                              {ins.nutritionProfile.available
+                                ? `Health ${ins.nutritionProfile.healthScore}/100 (${ins.nutritionProfile.nutriGrade})`
+                                : 'Non-Food'}
+                            </span>
+                            <span>·</span>
+                            <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                              Std:{' '}
+                              {ins.companyStandardMatch.overallMatchStatus === 'PARTIAL_MISMATCH'
+                                ? 'MISMATCH'
+                                : ins.companyStandardMatch.overallMatchStatus}
+                            </span>
+                            <span>·</span>
+                            <span className="font-mono">{matchedCount} complaint{matchedCount === 1 ? '' : 's'}</span>
+                          </div>
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {CATEGORY_LABELS[item.productContext.category]} ·{' '}
-                          <span className="font-mono">{item.analysisId}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <StatusBadge status={item.overallStatus} compact />
+                          <button
+                            type="button"
+                            onClick={() => onSelectAnalysis(item)}
+                            className="px-3 py-1.5 text-xs font-semibold text-violet-900 dark:text-violet-200 bg-violet-100 dark:bg-violet-950/60 hover:bg-violet-200 dark:hover:bg-violet-900/70 rounded-lg transition-colors whitespace-nowrap"
+                          >
+                            View Report
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <StatusBadge status={item.overallStatus} compact />
-                        <button
-                          type="button"
-                          onClick={() => onSelectAnalysis(item)}
-                          className="px-3 py-1.5 text-xs font-semibold text-violet-900 dark:text-violet-200 bg-violet-100 dark:bg-violet-950/60 hover:bg-violet-200 dark:hover:bg-violet-900/70 rounded-lg transition-colors whitespace-nowrap"
-                        >
-                          View Report
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -347,6 +369,7 @@ export function PublicDashboard({
         <HistoryView
           role="public"
           analyses={analyses}
+          complaints={complaints}
           isLoading={isLoadingHistory}
           onSelectAnalysis={(a) => onSelectAnalysis(a)}
           onDeleteAnalysis={() => {}}

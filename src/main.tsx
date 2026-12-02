@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { LanguageProvider } from './utils/languageContext.tsx';
 
 // Google Maps Platform Demo Key runtime quota defense
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
@@ -16,4 +17,8 @@ console.error = (...args: unknown[]) => {
   }
 };
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <LanguageProvider>
+    <App />
+  </LanguageProvider>
+);

@@ -14,6 +14,7 @@ import { getRoleSpec } from '../../shared/rolePermissions';
 import { CATEGORY_LABELS } from '../../shared/rules';
 import type { AnalysisRecord } from '../../shared/types';
 import type { AppTheme } from '../../utils/theme';
+import { useLanguage } from '../../utils/languageContext';
 import { FeatureShowcase } from '../FeatureShowcase';
 import { HistoryView } from '../HistoryView';
 import { InspectionReportView } from '../InspectionReportView';
@@ -80,6 +81,7 @@ export function MsmeDashboard({
     'mrp-phrase': true,
     'si-units': true,
   });
+  const { t } = useLanguage();
 
   const roleSpec = getRoleSpec('manufacturer');
 
@@ -102,17 +104,17 @@ export function MsmeDashboard({
   const navItems: Array<DashboardNavItem<MsmeViewTab>> = [
     {
       id: 'overview',
-      label: 'QA Overview',
+      label: t('navOverview'),
       icon: <LayoutDashboard className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />,
     },
     {
       id: 'inspect',
-      label: roleSpec.navLabels.inspect || 'Pre-Market Check',
+      label: t('navInspect'),
       icon: <FilePlus2 className="w-5 h-5 shrink-0 text-teal-600 dark:text-teal-400" />,
     },
     {
       id: 'history',
-      label: roleSpec.navLabels.history || 'My Audit Reports',
+      label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-cyan-600 dark:text-cyan-400" />,
       badge: analyses.length,
     },
@@ -128,7 +130,7 @@ export function MsmeDashboard({
       isDetailViewOpen={Boolean(selectedAnalysis)}
       onSelectView={navigateTo}
       navItems={navItems}
-      primaryCta={{ label: 'Run Self-Audit', onClick: () => navigateTo('inspect') }}
+      primaryCta={{ label: t('runScreeningBtn'), onClick: () => navigateTo('inspect') }}
       activeVersionId={activeVersionId}
       accessSummary={roleSpec.accessSummary}
     >
