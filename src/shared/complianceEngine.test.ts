@@ -182,3 +182,18 @@ test('validateRuleConfiguration enforces required metadata (VAL-09)', () => {
   const errs = validateRuleConfiguration({ title: 'Incomplete rule' });
   assert.ok(errs.length >= 4);
 });
+
+test('evaluateCompliance strips duplicate MFD/USE BY prefixes in date findings', () => {
+  const fields: ExtractedField[] = [
+    makeField('product_name', 'MASALA CHAI PREMIX'),
+    makeField('date_mfd', 'MFD: 01/05/2025'),
+    makeField('date_expiry', 'Best Before: 31/10/2026'),
+  ];
+  const results = evaluateCompliance(DEFAULT_RULES_V1_2_0, fields, FOOD_DOMESTIC_CTX, 2);
+  const dateRes = results.find((r) => r.ruleId === 'LMPC-R6-1D');
+  assert.ok(dateRes);
+  assert.equal(dateRes.detected.includes('MFD: MFD:'), false);
+  assert.equal(dateRes.detected.includes('USE BY: Best Before:'), false);
+  assert.ok(dateRes.detected.includes('MFD: 01/05/2025'));
+});
+

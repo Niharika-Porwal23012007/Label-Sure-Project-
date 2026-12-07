@@ -1,18 +1,111 @@
-import { INITIAL_VERSION_ID } from '../shared/rules';
+import {
+  aggregateOverallStatus,
+  crossVerifyQrData,
+  evaluateCompliance,
+} from '../shared/complianceEngine';
+import { DEFAULT_RULES_V1_2_0, INITIAL_VERSION_ID } from '../shared/rules';
 import type {
   AnalysisRecord,
   ConsumerComplaint,
+  DeclarationFieldKey,
+  ExtractedField,
+  InspectorVerificationRecord,
+  PackageSideLabel,
+  ProductContext,
   SmartNotification,
+  UserRole,
 } from '../shared/types';
 
+const FIELD_LABELS_SEED: Record<DeclarationFieldKey, string> = {
+  product_name: 'Common / Generic Product Name',
+  net_quantity: 'Net Quantity',
+  mrp: 'Maximum Retail Price (MRP)',
+  unit_sale_price: 'Unit Sale Price (USP)',
+  date_mfd: 'Manufacture / Packing Date',
+  date_expiry: 'Use By / Best Before Date',
+  batch_number: 'Batch / Lot Number',
+  manufacturer_details: 'Manufacturer / Packer Details',
+  importer_details: 'Importer Details',
+  country_of_origin: 'Country of Origin',
+  consumer_care: 'Consumer Care Contact',
+  fssai_license: 'FSSAI License Number',
+  ingredients: 'Ingredients Declaration',
+  veg_nonveg_mark: 'Veg / Non-Veg Symbol',
+  nutrition_facts: 'Nutrition Facts Panel',
+};
+
+function makeSeedField(
+  fieldKey: DeclarationFieldKey,
+  rawValue: string | null,
+  options: {
+    confidence?: number;
+    extractionStatus?: ExtractedField['extractionStatus'];
+    side?: PackageSideLabel | null;
+    notes?: string | null;
+  } = {}
+): ExtractedField {
+  return {
+    fieldId: `SEED-F-${fieldKey}`,
+    fieldKey,
+    label: FIELD_LABELS_SEED[fieldKey],
+    rawValue,
+    normalizedValue: rawValue,
+    language: 'en',
+    confidence: options.confidence ?? (rawValue ? 0.94 : 0),
+    extractionStatus: options.extractionStatus ?? (rawValue ? 'present' : 'missing'),
+    sourceImageId: rawValue ? 'SEED-IMG-1' : null,
+    sourceSide: rawValue ? options.side ?? 'back' : null,
+    boundingBox: null,
+    notes: options.notes ?? null,
+  };
+}
+
+function buildSeedAnalysis(params: {
+  analysisId: string;
+  createdAt: string;
+  createdBy: string;
+  role: UserRole;
+  productContext: ProductContext;
+  fields: ExtractedField[];
+  qrRaw?: string | null;
+}): AnalysisRecord {
+  const ruleResults = evaluateCompliance(
+    DEFAULT_RULES_V1_2_0,
+    params.fields,
+    params.productContext,
+    2
+  );
+  const { overallStatus, summaryCounts } = aggregateOverallStatus(ruleResults);
+  const qrVerification = crossVerifyQrData(
+    params.fields,
+    params.qrRaw ?? null,
+    params.qrRaw ? 'qr_decoded' : 'none'
+  );
+
+  return {
+    analysisId: params.analysisId,
+    createdAt: params.createdAt,
+    createdBy: params.createdBy,
+    role: params.role,
+    processingStatus: 'completed',
+    errorMessage: null,
+    productContext: params.productContext,
+    ruleSetVersionId: INITIAL_VERSION_ID,
+    images: [],
+    extractedFields: params.fields,
+    ruleResults,
+    qrVerification,
+    overallStatus,
+    summaryCounts,
+  };
+}
+
 export const SEED_GEO_ANALYSES: AnalysisRecord[] = [
-  {
+  buildSeedAnalysis({
     analysisId: 'ANA-SEED-IND-01',
     createdAt: '2026-11-24T09:15:00.000Z',
     createdBy: 'Legal Metrology Inspector',
     role: 'inspector',
-    processingStatus: 'completed',
-    errorMessage: null,
     productContext: {
       productNameHint: 'Crunchy Masala Namkeen (200g)',
       category: 'packaged_food',
@@ -27,64 +120,31 @@ export const SEED_GEO_ANALYSES: AnalysisRecord[] = [
         source: 'city_preset',
       },
     },
-    ruleSetVersionId: INITIAL_VERSION_ID,
-    images: [],
-    extractedFields: [],
-    ruleResults: [
-      {
-        resultId: 'RES-SEED-1',
-        ruleId: 'LMPC-03',
-        title: 'Maximum Retail Price (MRP)',
-        legalReference: 'LMPC Rules, 2011 · Rule 6(1)(e)',
-        severity: 'critical',
-        status: 'FAIL',
-        expected: 'MRP ₹XX.XX (Inclusive of all taxes)',
-        detected: 'MRP ₹45 (missing inclusive of all taxes phrase)',
-        confidence: 0.94,
-        rationale: 'Printed MRP omits mandatory "Inclusive of all taxes" statutory wording.',
-        correctiveSuggestion: 'Update packaging block to include "(Inclusive of all taxes)".',
-        evidenceImageId: null,
-        evidenceSide: 'back',
-        boundingBox: null,
-        needsHumanReview: false,
-        humanReview: null,
-      },
-      {
-        resultId: 'RES-SEED-2',
-        ruleId: 'FSSAI-02',
-        title: 'FSSAI License Placement & Format',
-        legalReference: 'FSSAI Display Regs · Reg. 5(3)',
-        severity: 'critical',
-        status: 'FAIL',
-        expected: '14-digit FSSAI license displayed beside FSSAI logo',
-        detected: 'License number buried inside Ingredients block',
+    fields: [
+      makeSeedField('product_name', 'Crunchy Masala Namkeen', { side: 'front', confidence: 0.97 }),
+      makeSeedField('manufacturer_details', 'Malwa Snacks Pvt. Ltd., Sector B, Sanwer Road, Indore - 452015, MP', { confidence: 0.95 }),
+      makeSeedField('net_quantity', '200 g', { side: 'front', confidence: 0.96 }),
+      makeSeedField('mrp', 'MRP ₹ 45.00', { confidence: 0.94, notes: 'Missing mandatory inclusive of all taxes declaration.' }),
+      makeSeedField('unit_sale_price', '₹ 0.23 per g', { confidence: 0.92 }),
+      makeSeedField('date_mfd', '12/10/2026', { confidence: 0.94 }),
+      makeSeedField('date_expiry', '11/04/2027', { confidence: 0.94 }),
+      makeSeedField('batch_number', 'MN-2026-441', { confidence: 0.95 }),
+      makeSeedField('consumer_care', '1800-233-4455 | care@malwasnacks.in', { confidence: 0.94 }),
+      makeSeedField('fssai_license', '10014022027110', {
         confidence: 0.91,
-        rationale: '14-digit FSSAI license was detected in Ingredients instead of dedicated license field.',
-        correctiveSuggestion: 'Place 14-digit license number directly under FSSAI logo.',
-        evidenceImageId: null,
-        evidenceSide: 'back',
-        boundingBox: null,
-        needsHumanReview: false,
-        humanReview: null,
-      },
+        notes: 'Detected inside Ingredients declaration block rather than under FSSAI logo.',
+      }),
+      makeSeedField('ingredients', 'Gram Flour, Edible Vegetable Oil, Spices, Salt, LIC. NO. 10014022027110', {
+        confidence: 0.92,
+      }),
+      makeSeedField('nutrition_facts', 'Energy: 518 kcal, Total Sugars: 2.1 g, Saturated Fat: 11.4 g, Sodium: 690 mg, Protein: 9.2 g, Dietary Fiber: 4.5 g'),
     ],
-    qrVerification: {
-      available: false,
-      source: 'none',
-      rawPayload: null,
-      parsedDigitalData: null,
-      comparisons: [],
-    },
-    overallStatus: 'FAIL',
-    summaryCounts: { pass: 8, fail: 2, warning: 0, unverified: 0, total: 10 },
-  },
-  {
+  }),
+  buildSeedAnalysis({
     analysisId: 'ANA-SEED-DEL-02',
     createdAt: '2026-11-25T11:40:00.000Z',
     createdBy: 'Legal Metrology Inspector',
     role: 'inspector',
-    processingStatus: 'completed',
-    errorMessage: null,
     productContext: {
       productNameHint: 'Imported Olive Pomace Oil (1 L)',
       category: 'imported_goods',
@@ -99,46 +159,24 @@ export const SEED_GEO_ANALYSES: AnalysisRecord[] = [
         source: 'city_preset',
       },
     },
-    ruleSetVersionId: INITIAL_VERSION_ID,
-    images: [],
-    extractedFields: [],
-    ruleResults: [
-      {
-        resultId: 'RES-SEED-3',
-        ruleId: 'LMPC-08',
-        title: 'Country of Origin (Imported)',
-        legalReference: 'LMPC Rules, 2011 · Rule 6(1)(aa)',
-        severity: 'critical',
-        status: 'FAIL',
-        expected: 'Explicit Country of Origin on imported commodity',
-        detected: 'Not found on inspected panels',
-        confidence: 0.89,
-        rationale: 'Imported retail pack does not display explicit Country of Origin.',
-        correctiveSuggestion: 'Add "Country of Origin: <Country>" sticker or print.',
-        evidenceImageId: null,
-        evidenceSide: 'back',
-        boundingBox: null,
-        needsHumanReview: false,
-        humanReview: null,
-      },
+    fields: [
+      makeSeedField('product_name', 'Imported Olive Pomace Oil', { side: 'front', confidence: 0.97 }),
+      makeSeedField('manufacturer_details', 'Imported by: Mediterranean Foods India Pvt. Ltd., Okhla Phase III, New Delhi - 110020', { confidence: 0.94 }),
+      makeSeedField('importer_details', 'Mediterranean Foods India Pvt. Ltd., New Delhi - 110020', { confidence: 0.94 }),
+      makeSeedField('net_quantity', '1 L', { side: 'front', confidence: 0.96 }),
+      makeSeedField('mrp', 'MRP ₹ 1,150.00 (Inclusive of all taxes)', { confidence: 0.95 }),
+      makeSeedField('date_mfd', '15/09/2026', { confidence: 0.94 }),
+      makeSeedField('date_expiry', '14/09/2028', { confidence: 0.94 }),
+      makeSeedField('batch_number', 'OPO-8821', { confidence: 0.95 }),
+      makeSeedField('consumer_care', '1800-112-8900 | support@medfoods.in', { confidence: 0.94 }),
+      makeSeedField('country_of_origin', 'EU', { confidence: 0.89, notes: 'Incomplete region code instead of explicit country name.' }),
     ],
-    qrVerification: {
-      available: false,
-      source: 'none',
-      rawPayload: null,
-      parsedDigitalData: null,
-      comparisons: [],
-    },
-    overallStatus: 'FAIL',
-    summaryCounts: { pass: 9, fail: 1, warning: 1, unverified: 0, total: 11 },
-  },
-  {
+  }),
+  buildSeedAnalysis({
     analysisId: 'ANA-SEED-BLR-03',
     createdAt: '2026-11-26T14:20:00.000Z',
     createdBy: 'MSME Self-Check User',
     role: 'manufacturer',
-    processingStatus: 'completed',
-    errorMessage: null,
     productContext: {
       productNameHint: 'Herbal Aloe Hydrating Gel',
       category: 'cosmetics',
@@ -153,46 +191,28 @@ export const SEED_GEO_ANALYSES: AnalysisRecord[] = [
         source: 'city_preset',
       },
     },
-    ruleSetVersionId: INITIAL_VERSION_ID,
-    images: [],
-    extractedFields: [],
-    ruleResults: [
-      {
-        resultId: 'RES-SEED-4',
-        ruleId: 'LMPC-04',
-        title: 'Date of Manufacture & Expiry',
-        legalReference: 'LMPC Rules, 2011 · Rule 6(1)(d)',
-        severity: 'major',
-        status: 'UNVERIFIED',
-        expected: 'Unambiguous month/year or DD/MM/YYYY date',
-        detected: 'Ambiguous numeric date 04/05/26 with glare',
+    fields: [
+      makeSeedField('product_name', 'Herbal Aloe Hydrating Gel', { side: 'front', confidence: 0.96 }),
+      makeSeedField('manufacturer_details', 'Veda Botanics India Pvt. Ltd., Peenya Industrial Area, Bengaluru - 560058', { confidence: 0.95 }),
+      makeSeedField('net_quantity', '150 g', { side: 'front', confidence: 0.95 }),
+      makeSeedField('mrp', 'MRP ₹ 245.00 (Inclusive of all taxes)', { confidence: 0.95 }),
+      makeSeedField('unit_sale_price', '₹ 1.63 per g', { confidence: 0.93 }),
+      makeSeedField('date_mfd', '04/05/26', {
+        side: 'bottom_batch',
         confidence: 0.56,
-        rationale: 'Date confidence below 0.72 threshold due to reflective label foil.',
-        correctiveSuggestion: 'Inspector visual confirmation required.',
-        evidenceImageId: null,
-        evidenceSide: 'bottom_batch',
-        boundingBox: null,
-        needsHumanReview: true,
-        humanReview: null,
-      },
+        extractionStatus: 'low_confidence',
+        notes: 'Date confidence below threshold due to reflective foil glare.',
+      }),
+      makeSeedField('batch_number', 'VB-AL-119', { side: 'bottom_batch', confidence: 0.93 }),
+      makeSeedField('consumer_care', '1800-425-7788 | care@vedabotanics.in', { confidence: 0.94 }),
+      makeSeedField('ingredients', 'Aloe Barbadensis Leaf Juice, Glycerin, Aqua, Vitamin E, Phenoxyethanol'),
     ],
-    qrVerification: {
-      available: false,
-      source: 'none',
-      rawPayload: null,
-      parsedDigitalData: null,
-      comparisons: [],
-    },
-    overallStatus: 'UNVERIFIED',
-    summaryCounts: { pass: 7, fail: 0, warning: 0, unverified: 1, total: 8 },
-  },
-  {
+  }),
+  buildSeedAnalysis({
     analysisId: 'ANA-SEED-PUN-04',
     createdAt: '2026-11-26T16:10:00.000Z',
     createdBy: 'MSME Self-Check User',
     role: 'manufacturer',
-    processingStatus: 'completed',
-    errorMessage: null,
     productContext: {
       productNameHint: 'Spiced Masala Chai Premix (250g)',
       category: 'beverages',
@@ -207,27 +227,27 @@ export const SEED_GEO_ANALYSES: AnalysisRecord[] = [
         source: 'city_preset',
       },
     },
-    ruleSetVersionId: INITIAL_VERSION_ID,
-    images: [],
-    extractedFields: [],
-    ruleResults: [],
-    qrVerification: {
-      available: true,
-      source: 'qr_decoded',
-      rawPayload: '{"mrp":"145.00","netQty":"250 g"}',
-      parsedDigitalData: { mrp: '145.00', netQty: '250 g' },
-      comparisons: [],
-    },
-    overallStatus: 'PASS',
-    summaryCounts: { pass: 10, fail: 0, warning: 0, unverified: 0, total: 10 },
-  },
-  {
+    fields: [
+      makeSeedField('product_name', 'Spiced Masala Chai Premix', { side: 'front', confidence: 0.98 }),
+      makeSeedField('manufacturer_details', 'Sahyadri Tea Craft Pvt. Ltd., Hadapsar Industrial Estate, Pune - 411013', { confidence: 0.96 }),
+      makeSeedField('net_quantity', '250 g', { side: 'front', confidence: 0.97 }),
+      makeSeedField('mrp', 'MRP ₹ 145.00 (Inclusive of all taxes)', { confidence: 0.98 }),
+      makeSeedField('unit_sale_price', '₹ 0.58 per g', { confidence: 0.96 }),
+      makeSeedField('date_mfd', '15/06/2026', { confidence: 0.96 }),
+      makeSeedField('date_expiry', '14/12/2027', { confidence: 0.96 }),
+      makeSeedField('batch_number', 'MC-2026-88', { confidence: 0.97 }),
+      makeSeedField('consumer_care', '1800-111-2222 | care@sahyadritea.in', { confidence: 0.96 }),
+      makeSeedField('fssai_license', '10014022027110', { confidence: 0.97 }),
+      makeSeedField('ingredients', 'Sugar, Milk Solids, Assam Tea Extract, Cardamom, Ginger', { confidence: 0.96 }),
+      makeSeedField('nutrition_facts', 'Energy: 415 kcal, Total Sugars: 21.0 g, Saturated Fat: 4.2 g, Sodium: 190 mg, Protein: 8.0 g, Dietary Fiber: 1.5 g'),
+    ],
+    qrRaw: '{"mrp":"145.00","netQty":"250 g"}',
+  }),
+  buildSeedAnalysis({
     analysisId: 'ANA-SEED-JAI-05',
     createdAt: '2026-11-27T08:45:00.000Z',
     createdBy: 'Legal Metrology Inspector',
     role: 'inspector',
-    processingStatus: 'completed',
-    errorMessage: null,
     productContext: {
       productNameHint: 'Liquid Dishwash Concentrate (500 ml)',
       category: 'household_goods',
@@ -242,38 +262,66 @@ export const SEED_GEO_ANALYSES: AnalysisRecord[] = [
         source: 'city_preset',
       },
     },
-    ruleSetVersionId: INITIAL_VERSION_ID,
-    images: [],
-    extractedFields: [],
-    ruleResults: [
-      {
-        resultId: 'RES-SEED-5',
-        ruleId: 'LMPC-07',
-        title: 'Consumer Care Contact Details',
-        legalReference: 'LMPC Rules, 2011 · Rule 6(2)',
-        severity: 'major',
-        status: 'FAIL',
-        expected: 'Toll-free phone or email & officer address',
-        detected: 'Missing consumer care email and telephone',
+    fields: [
+      makeSeedField('product_name', 'Liquid Dishwash Concentrate', { side: 'front', confidence: 0.96 }),
+      makeSeedField('manufacturer_details', 'CleanHome Formulations Pvt. Ltd., VKI Area, Jaipur - 302013', { confidence: 0.95 }),
+      makeSeedField('net_quantity', '500 ml', { side: 'front', confidence: 0.96 }),
+      makeSeedField('mrp', 'MRP ₹ 115.00 (Inclusive of all taxes)', { confidence: 0.95 }),
+      makeSeedField('unit_sale_price', '₹ 0.23 per ml', { confidence: 0.93 }),
+      makeSeedField('date_mfd', '20/10/2026', { confidence: 0.94 }),
+      makeSeedField('date_expiry', '19/10/2028', { confidence: 0.94 }),
+      makeSeedField('batch_number', 'CH-DW-509', { confidence: 0.95 }),
+      makeSeedField('consumer_care', 'Customer Care Desk, Jaipur', {
         confidence: 0.92,
-        rationale: 'Mandatory grievance redressal phone/email absent from back panel.',
-        correctiveSuggestion: 'Print dedicated Customer Care phone number and email ID.',
-        evidenceImageId: null,
-        evidenceSide: 'back',
-        boundingBox: null,
-        needsHumanReview: false,
-        humanReview: null,
-      },
+        notes: 'Missing mandatory telephone number and email address.',
+      }),
+      makeSeedField('ingredients', 'Anionic Surfactants, Lemon Extract, Aqua, Preservative'),
     ],
-    qrVerification: {
-      available: false,
-      source: 'none',
-      rawPayload: null,
-      parsedDigitalData: null,
-      comparisons: [],
-    },
-    overallStatus: 'FAIL',
-    summaryCounts: { pass: 7, fail: 1, warning: 0, unverified: 0, total: 8 },
+  }),
+];
+
+export const SEED_INSPECTOR_VERIFICATIONS: InspectorVerificationRecord[] = [
+  {
+    verificationId: 'VER-GOI-8842',
+    submittedAt: '2026-10-12T09:00:00.000Z',
+    reviewedAt: '2026-10-12T11:30:00.000Z',
+    reviewedBy: 'Dr. Ananya Verma (Director Standards)',
+    role: 'inspector',
+    fullName: 'Inspector Rajesh Sharma',
+    officialEmail: 'inspector.rajesh@metrology.gov.in',
+    authChannel: 'parichay_sso',
+    gazettedOfficerId: 'LMO-GOI-2024-8842',
+    jurisdictionCircle: 'West Zone — Maharashtra & Madhya Pradesh Circle',
+    status: 'approved',
+    reviewNote: 'Verified against DoCA Gazetted Officers roster.',
+  },
+  {
+    verificationId: 'VER-GOI-1104',
+    submittedAt: '2026-11-27T07:15:00.000Z',
+    reviewedAt: null,
+    reviewedBy: null,
+    role: 'inspector',
+    fullName: 'Inspector Vikramaditya Rathore',
+    officialEmail: 'v.rathore@rajasthan.gov.in',
+    authChannel: 'gov_email',
+    gazettedOfficerId: 'LMO-RJ-2025-1104',
+    jurisdictionCircle: 'Western Gujarat & Rajasthan Circle',
+    status: 'pending',
+    reviewNote: null,
+  },
+  {
+    verificationId: 'VER-GOI-0490',
+    submittedAt: '2026-10-10T08:00:00.000Z',
+    reviewedAt: '2026-10-10T09:00:00.000Z',
+    reviewedBy: 'Central Directorate Registry',
+    role: 'maintainer',
+    fullName: 'Dr. Ananya Verma',
+    officialEmail: 'director.standards@consumeraffairs.nic.in',
+    authChannel: 'parichay_sso',
+    gazettedOfficerId: 'DOCA-ND-DIR-049',
+    jurisdictionCircle: 'Central Directorate — New Delhi (National HQ)',
+    status: 'approved',
+    reviewNote: 'National Standards Administrator verified via NIC Parichay SSO.',
   },
 ];
 

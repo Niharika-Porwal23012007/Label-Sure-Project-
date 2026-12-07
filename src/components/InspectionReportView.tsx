@@ -6,20 +6,29 @@ import {
   Award,
   Building2,
   CheckCircle2,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   Crosshair,
   Download,
+  FileCheck2,
   FileJson,
+  FileWarning,
+  Gavel,
   HeartPulse,
   MessageSquareWarning,
+  PackageX,
   QrCode,
   Scale,
   ShieldAlert,
   ShieldCheck,
+  Square,
   Type as TypeIcon,
   UserCheck,
+  Wrench,
 } from 'lucide-react';
+import { getStoredSession, REAL_IDENTITIES } from '../shared/authTypes';
+import { aggregateOverallStatus } from '../shared/complianceEngine';
 import {
   getEnrichedAnalysisInsights,
   inferStatutoryFramework,
@@ -29,12 +38,18 @@ import { CATEGORY_LABELS } from '../shared/rules';
 import type {
   AnalysisRecord,
   ComplianceStatus,
+  EnforcementActionType,
   RuleEvaluationResult,
   UserRole,
 } from '../shared/types';
 import { fetchApiJson } from '../utils/api';
 import { useLanguage } from '../utils/languageContext';
-import { downloadCompliancePdf, downloadJsonReport } from '../utils/pdfReport';
+import {
+  downloadCompliancePdf,
+  downloadEnforcementNoticePdf,
+  downloadJsonReport,
+  downloadVendorCertificatePdf,
+} from '../utils/pdfReport';
 import { EvidenceImageViewer } from './EvidenceImageViewer';
 import { ReportPieChart } from './ReportPieChart';
 import { StatusBadge } from './StatusBadge';
@@ -98,12 +113,57 @@ export function InspectionReportView({
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isSavingReview, setIsSavingReview] = useState(false);
 
+  // MSME Corrective Artwork Checklist state
+  const [checkedFixes, setCheckedFixes] = useState<Record<string, boolean>>({});
+
+  // Inspector Legal Metrology Enforcement Modal state
+  const [enforcementModalType, setEnforcementModalType] = useState<EnforcementActionType | null>(
+    null
+  );
+  const [retailerName, setRetailerName] = useState('');
+  const [retailerGstin, setRetailerGstin] = useState('');
+  const [premisesAddress, setPremisesAddress] = useState('');
+  const [officerId, setOfficerId] = useState(
+    () => getStoredSession()?.employeeOrRegId ?? REAL_IDENTITIES.inspector.employeeOrRegId
+  );
+  const [officerName, setOfficerName] = useState(
+    () => getStoredSession()?.fullName ?? REAL_IDENTITIES.inspector.fullName
+  );
+  const [jurisdiction, setJurisdiction] = useState(
+    () =>
+      analysis.productContext.location?.state ||
+      getStoredSession()?.jurisdictionOrZone ||
+      REAL_IDENTITIES.inspector.jurisdictionOrZone
+  );
+  const [seizedQuantity, setSeizedQuantity] = useState('');
+  const [compoundingFeeInr, setCompoundingFeeInr] = useState('');
+  const [enforcementNotes, setEnforcementNotes] = useState('');
+  const [enforcementError, setEnforcementError] = useState<string | null>(null);
+  const [isSubmittingEnforcement, setIsSubmittingEnforcement] = useState(false);
+
   useEffect(() => {
     setFilter('ALL');
     setSelectedResultId(pickInitialResultId(analysis.ruleResults));
   }, [analysis.analysisId, analysis.ruleResults]);
 
   const insights = useMemo(() => getEnrichedAnalysisInsights(analysis), [analysis]);
+
+  const effectiveCounts = useMemo(
+    () =>
+      analysis.ruleResults.length > 0
+        ? aggregateOverallStatus(analysis.ruleResults).summaryCounts
+        : analysis.summaryCounts,
+    [analysis.ruleResults, analysis.summaryCounts]
+  );
+
+  const nonPassRules = useMemo(
+    () =>
+      analysis.ruleResults.filter((r) => {
+        const eff = r.humanReview ? r.humanReview.decision : r.status;
+        return eff !== 'PASS';
+      }),
+    [analysis.ruleResults]
+  );
 
   const roleSpec = getRoleSpec(role);
   const canAdjudicate = canRolePerform(role, 'adjudicate_review');
@@ -198,8 +258,80 @@ export function InspectionReportView({
     }
   }
 
+  function openEnforcementModal(actionType: EnforcementActionType) {
+    setEnforcementModalType(actionType);
+    setEnforcementError(null);
+    const loc = analysis.productContext.location;
+    if (!premisesAddress && loc) {
+      setPremisesAddress(
+        `${loc.locality ? `${loc.locality}, ` : ''}${loc.city}, ${loc.state}`
+      );
+    }
+    const flaggedSummary = nonPassRules
+      .slice(0, 3)
+      .map((r) => `${r.ruleId} (${r.legalReference}): ${r.detected}`)
+      .join('; ');
+    setEnforcementNotes(
+      flaggedSummary
+        ? `Contraventions observed on ${analysis.productContext.productNameHint || analysis.analysisId}: ${flaggedSummary}`
+        : `Statutory inspection verification on ${analysis.productContext.productNameHint || analysis.analysisId}.`
+    );
+  }
+
+  async function submitEnforcementAction(e: React.FormEvent) {
+    e.preventDefault();
+    if (!enforcementModalType) return;
+    if (!retailerName.trim() || !premisesAddress.trim() || !officerId.trim() || !enforcementNotes.trim()) {
+      setEnforcementError(
+        'Retailer name, premises address, Inspector ID, and statutory remarks are required.'
+      );
+      return;
+    }
+
+    setIsSubmittingEnforcement(true);
+    setEnforcementError(null);
+    try {
+      const { res, data } = await fetchApiJson<{
+        analysis?: AnalysisRecord;
+        error?: string;
+      }>(`/api/analyses/${analysis.analysisId}/enforcement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actionType: enforcementModalType,
+          retailerName: retailerName.trim(),
+          retailerGstin: retailerGstin.trim(),
+          premisesAddress: premisesAddress.trim(),
+          officerId: officerId.trim(),
+          officerName: officerName.trim(),
+          jurisdiction: jurisdiction.trim(),
+          seizedQuantity: enforcementModalType === 'seizure_memo' ? seizedQuantity.trim() : undefined,
+          compoundingFeeInr:
+            enforcementModalType === 'compounding_order' && compoundingFeeInr.trim()
+              ? Number(compoundingFeeInr)
+              : null,
+          notes: enforcementNotes.trim(),
+        }),
+      });
+      if (!res.ok || !data.analysis) {
+        throw new Error(data.error || 'Failed to record enforcement action.');
+      }
+      onAnalysisUpdated(data.analysis);
+      setEnforcementModalType(null);
+      setRetailerName('');
+      setRetailerGstin('');
+      setSeizedQuantity('');
+      setCompoundingFeeInr('');
+    } catch (err) {
+      setEnforcementError(err instanceof Error ? err.message : 'Unable to record enforcement action.');
+    } finally {
+      setIsSubmittingEnforcement(false);
+    }
+  }
+
   const { nutritionProfile, fssaiVerification, textLegibility, companyStandardMatch, publicNotices } =
     insights;
+  const fssaiApplicable = fssaiVerification.applicable !== false;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -216,17 +348,64 @@ export function InspectionReportView({
           </button>
 
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            {onFileComplaint && canFileComplaint && (role === 'public' || analysis.overallStatus !== 'PASS') && (
+            {role === 'inspector' && (
+              <>
+                <button
+                  type="button"
+                  data-testid="enforce-show-cause-btn"
+                  onClick={() => openEnforcementModal('show_cause_notice')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-red-700 to-rose-700 hover:from-red-600 hover:to-rose-600 rounded-xl transition-colors shadow-xs whitespace-nowrap shrink-0"
+                >
+                  <FileWarning className="w-4 h-4" />
+                  <span>Issue Show-Cause Notice (Sec. 18 / 36)</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="enforce-seizure-memo-btn"
+                  onClick={() => openEnforcementModal('seizure_memo')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100 bg-amber-100 dark:bg-amber-950/60 hover:bg-amber-200 dark:hover:bg-amber-900/70 border border-amber-300 dark:border-amber-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                >
+                  <PackageX className="w-4 h-4" />
+                  <span>Generate Seizure Memo</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="enforce-compounding-btn"
+                  onClick={() => openEnforcementModal('compounding_order')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-indigo-900 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 border border-indigo-200 dark:border-indigo-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Gavel className="w-4 h-4" />
+                  <span>Record Compounding Order</span>
+                </button>
+              </>
+            )}
+
+            {role === 'manufacturer' && analysis.overallStatus === 'PASS' && (
               <button
                 type="button"
-                data-testid="report-file-complaint-btn"
-                onClick={() => onFileComplaint(analysis)}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 rounded-xl transition-colors shadow-xs whitespace-nowrap shrink-0"
+                data-testid="msme-vendor-certificate-btn"
+                onClick={() => downloadVendorCertificatePdf(analysis)}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 rounded-xl transition-colors shadow-xs whitespace-nowrap shrink-0"
               >
-                <MessageSquareWarning className="w-4 h-4" />
-                <span>File Complaint on Govt Portal</span>
+                <FileCheck2 className="w-4 h-4" />
+                <span>Download Vendor Compliance Certificate (PDF)</span>
               </button>
             )}
+
+            {role !== 'inspector' &&
+              onFileComplaint &&
+              canFileComplaint &&
+              (role === 'public' || analysis.overallStatus !== 'PASS') && (
+                <button
+                  type="button"
+                  data-testid="report-file-complaint-btn"
+                  onClick={() => onFileComplaint(analysis)}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 rounded-xl transition-colors shadow-xs whitespace-nowrap shrink-0"
+                >
+                  <MessageSquareWarning className="w-4 h-4" />
+                  <span>File Complaint on Govt Portal</span>
+                </button>
+              )}
             <button
               type="button"
               onClick={() => downloadJsonReport(analysis)}
@@ -348,25 +527,25 @@ export function InspectionReportView({
         <div className="bg-gradient-to-br from-emerald-50 to-teal-50/60 dark:from-emerald-950/45 dark:to-slate-900 border border-emerald-200 dark:border-emerald-900/70 rounded-2xl p-5 shadow-xs">
           <span className="text-sm font-medium text-emerald-900 dark:text-emerald-200">Passed</span>
           <div className="mt-1.5 text-3xl font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-            {analysis.summaryCounts.pass}
+            {effectiveCounts.pass}
           </div>
         </div>
         <div className="bg-gradient-to-br from-rose-50 to-red-50/60 dark:from-rose-950/45 dark:to-slate-900 border border-rose-200 dark:border-rose-900/70 rounded-2xl p-5 shadow-xs">
           <span className="text-sm font-medium text-rose-900 dark:text-rose-200">Failed</span>
           <div className="mt-1.5 text-3xl font-extrabold font-mono tabular-nums text-red-700 dark:text-red-400">
-            {analysis.summaryCounts.fail}
+            {effectiveCounts.fail}
           </div>
         </div>
         <div className="bg-gradient-to-br from-amber-50 to-orange-50/60 dark:from-amber-950/45 dark:to-slate-900 border border-amber-200 dark:border-amber-900/70 rounded-2xl p-5 shadow-xs">
           <span className="text-sm font-medium text-amber-900 dark:text-amber-200">Warnings</span>
           <div className="mt-1.5 text-3xl font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-            {analysis.summaryCounts.warning}
+            {effectiveCounts.warning}
           </div>
         </div>
         <div className="bg-gradient-to-br from-indigo-50 to-blue-50/60 dark:from-indigo-950/45 dark:to-slate-900 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl p-5 shadow-xs">
           <span className="text-sm font-medium text-indigo-900 dark:text-indigo-200">Needs Review</span>
           <div className="mt-1.5 text-3xl font-extrabold font-mono tabular-nums text-indigo-700 dark:text-indigo-400">
-            {analysis.summaryCounts.unverified}
+            {effectiveCounts.unverified}
           </div>
         </div>
         <div className="bg-gradient-to-br from-teal-50 to-cyan-50/60 dark:from-teal-950/45 dark:to-slate-900 border border-teal-200 dark:border-teal-900/70 rounded-2xl p-5 shadow-xs">
@@ -573,14 +752,16 @@ export function InspectionReportView({
 
           {/* 3 Verification Cards: FSSAI Originality, Text Size (LMPC Rule 8), Company Standard Match */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* FSSAI Originality Card */}
+            {/* FSSAI Originality Card (Strictly gated to Food & Beverages) */}
             <section
               data-testid="fssai-originality-card"
               className={`rounded-2xl border p-5 space-y-2.5 shadow-xs ${
-                fssaiVerification.isOriginalPattern &&
-                fssaiVerification.placementStatus === 'DEDICATED_FIELD'
-                  ? 'bg-emerald-50/50 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/60'
-                  : 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/70'
+                !fssaiApplicable
+                  ? 'bg-slate-50/80 dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                  : fssaiVerification.isOriginalPattern &&
+                      fssaiVerification.placementStatus === 'DEDICATED_FIELD'
+                    ? 'bg-emerald-50/50 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/60'
+                    : 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/70'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -590,18 +771,26 @@ export function InspectionReportView({
                     FSSAI License Originality
                   </h3>
                 </div>
-                <span
-                  className={`font-mono text-xs font-extrabold ${
-                    fssaiVerification.isOriginalPattern
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-red-700 dark:text-red-400'
-                  }`}
-                >
-                  {fssaiVerification.digitCount}/14 DIGITS
-                </span>
+                {!fssaiApplicable ? (
+                  <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                    N/A — Non-Food Commodity
+                  </span>
+                ) : (
+                  <span
+                    className={`font-mono text-xs font-extrabold ${
+                      fssaiVerification.isOriginalPattern
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-red-700 dark:text-red-400'
+                    }`}
+                  >
+                    {fssaiVerification.digitCount}/14 DIGITS
+                  </span>
+                )}
               </div>
               <div className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100">
-                {fssaiVerification.licenseNumber || 'Not Detected'} · {fssaiVerification.licenseTier}
+                {!fssaiApplicable
+                  ? 'N/A — Non-Food Commodity'
+                  : `${fssaiVerification.licenseNumber || 'Not Detected'} · ${fssaiVerification.licenseTier}`}
               </div>
               <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                 {fssaiVerification.authorityNote}
@@ -634,11 +823,18 @@ export function InspectionReportView({
                   {textLegibility.estimatedFontHeightMm}mm / {textLegibility.requiredMinFontMm}mm
                 </span>
               </div>
-              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                Bold Product Title:{' '}
-                <strong className="text-emerald-700 dark:text-emerald-400">
-                  {textLegibility.boldProductTitleDetected ? 'VERIFIED' : 'MISSING'}
-                </strong>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <span>
+                  Bold Product Title:{' '}
+                  <strong className="text-emerald-700 dark:text-emerald-400">
+                    {textLegibility.boldProductTitleDetected ? 'VERIFIED' : 'MISSING'}
+                  </strong>
+                </span>
+                {textLegibility.pdpSlabLabel && (
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60">
+                    {textLegibility.pdpSlabLabel}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                 {textLegibility.note}
@@ -747,7 +943,7 @@ export function InspectionReportView({
               <h2 dir="auto" className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
                 {t('ruleFindingsHeading')} ({filteredResults.length})
               </h2>
-              <div className="flex items-center gap-1 p-1 bg-indigo-100/70 dark:bg-slate-800 rounded-xl overflow-x-auto max-w-full">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-indigo-100/70 dark:bg-slate-800 rounded-xl max-w-full">
                 {(['ALL', 'FAIL', 'UNVERIFIED', 'WARNING', 'PASS'] as FilterTab[]).map((tab) => (
                   <button
                     key={tab}
@@ -1048,6 +1244,126 @@ export function InspectionReportView({
               </table>
             </div>
           </section>
+
+          {/* MSME Corrective Artwork & Label Fix Checklist */}
+          {role === 'manufacturer' && nonPassRules.length > 0 && (
+            <section
+              data-testid="msme-corrective-checklist"
+              className="bg-white dark:bg-slate-900 border-2 border-amber-300 dark:border-amber-800 rounded-2xl overflow-hidden shadow-xs"
+            >
+              <div className="px-5 py-4 bg-gradient-to-r from-amber-50 to-orange-50/70 dark:from-amber-950/45 dark:to-slate-900 border-b border-amber-200 dark:border-amber-900/60 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Wrench className="w-5 h-5 text-amber-700 dark:text-amber-400" />
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                      Corrective Artwork &amp; Label Fix Checklist
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Resolve these {nonPassRules.length} statutory declaration gap{nonPassRules.length === 1 ? '' : 's'} on packaging cylinder artwork before printing
+                    </p>
+                  </div>
+                </div>
+                <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300">
+                  {Object.values(checkedFixes).filter(Boolean).length}/{nonPassRules.length} Fixed
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 p-4 space-y-2">
+                {nonPassRules.map((rule) => {
+                  const checked = Boolean(checkedFixes[rule.ruleId]);
+                  const eff = rule.humanReview ? rule.humanReview.decision : rule.status;
+                  return (
+                    <button
+                      key={rule.ruleId}
+                      type="button"
+                      onClick={() =>
+                        setCheckedFixes((prev) => ({ ...prev, [rule.ruleId]: !prev[rule.ruleId] }))
+                      }
+                      className={`w-full text-left p-3.5 rounded-xl border transition-colors flex items-start gap-3 ${
+                        checked
+                          ? 'bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60'
+                          : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:bg-amber-50/40'
+                      }`}
+                    >
+                      {checked ? (
+                        <CheckSquare className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      ) : (
+                        <Square className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-indigo-700 dark:text-indigo-400">
+                            {rule.ruleId}
+                          </span>
+                          <span className="text-sm font-bold text-slate-900 dark:text-white">
+                            {rule.title}
+                          </span>
+                          <StatusBadge status={eff} compact />
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                          Citation: {rule.legalReference} · Issue: {rule.detected}
+                        </p>
+                        <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                          Required Artwork Fix: {rule.correctiveSuggestion || rule.expected}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Inspector Issued Statutory Enforcement Actions Log */}
+          {role === 'inspector' && (analysis.enforcementActions?.length ?? 0) > 0 && (
+            <section
+              data-testid="enforcement-actions-log"
+              className="bg-white dark:bg-slate-900 border-2 border-red-200 dark:border-red-900/70 rounded-2xl overflow-hidden shadow-xs"
+            >
+              <div className="px-5 py-4 bg-gradient-to-r from-red-50 to-rose-50/60 dark:from-red-950/45 dark:to-slate-900 border-b border-red-200 dark:border-red-900/60 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Gavel className="w-5 h-5 text-red-700 dark:text-red-400" />
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                    Issued Legal Metrology Enforcement Instruments ({analysis.enforcementActions?.length})
+                  </h2>
+                </div>
+              </div>
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                {(analysis.enforcementActions ?? []).map((act) => (
+                  <div
+                    key={act.actionId}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-200">
+                          {act.actionType.replace(/_/g, ' ').toUpperCase()}
+                        </span>
+                        <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                          {act.actionId}
+                        </span>
+                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                          {act.retailerName}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        GSTIN: {act.retailerGstin} · {act.premisesAddress} · Officer: {act.officerName} ({act.officerId})
+                      </p>
+                      <p className="text-xs text-slate-800 dark:text-slate-200">{act.notes}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => downloadEnforcementNoticePdf(analysis, act)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-red-700 hover:bg-red-600 rounded-xl whitespace-nowrap shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download Notice PDF</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         {/* Right Sticky Visual Evidence Panel */}
@@ -1136,6 +1452,222 @@ export function InspectionReportView({
                   className="px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 rounded-xl disabled:opacity-60"
                 >
                   {isSavingReview ? 'Saving...' : 'Save Decision'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Inspector Legal Metrology Enforcement Modal */}
+      {role === 'inspector' && enforcementModalType && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="enforcement-modal-title"
+          className="fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl my-8">
+            <div>
+              <h3
+                id="enforcement-modal-title"
+                className="text-lg font-extrabold text-slate-900 dark:text-slate-50"
+              >
+                {enforcementModalType === 'show_cause_notice'
+                  ? 'Issue Show-Cause Notice (Sec. 18 / 36)'
+                  : enforcementModalType === 'seizure_memo'
+                    ? 'Generate Seizure Memo (Sec. 15)'
+                    : 'Record Compounding Order (Sec. 48)'}
+              </h3>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                Report {analysis.analysisId} · {analysis.productContext.productNameHint || 'Commodity'}
+              </p>
+            </div>
+
+            <form onSubmit={submitEnforcementAction} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="enf-retailer"
+                    className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                  >
+                    Retailer / Premises Name *
+                  </label>
+                  <input
+                    id="enf-retailer"
+                    type="text"
+                    required
+                    value={retailerName}
+                    onChange={(e) => setRetailerName(e.target.value)}
+                    placeholder="e.g., Metro Fresh Mart"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="enf-gstin"
+                    className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                  >
+                    Premises GSTIN (Optional)
+                  </label>
+                  <input
+                    id="enf-gstin"
+                    type="text"
+                    value={retailerGstin}
+                    onChange={(e) => setRetailerGstin(e.target.value)}
+                    placeholder="27AABCU9603R1ZM"
+                    className="w-full px-3 py-2 text-sm font-mono bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="enf-address"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                >
+                  Inspection Premises Address &amp; GPS Location *
+                </label>
+                <input
+                  id="enf-address"
+                  type="text"
+                  required
+                  value={premisesAddress}
+                  onChange={(e) => setPremisesAddress(e.target.value)}
+                  placeholder="Shop No., Market, City, State"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="enf-officer-id"
+                    className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                  >
+                    Gazetted Inspector ID *
+                  </label>
+                  <input
+                    id="enf-officer-id"
+                    type="text"
+                    required
+                    value={officerId}
+                    onChange={(e) => setOfficerId(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-mono bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="enf-officer-name"
+                    className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                  >
+                    Issuing Officer Name
+                  </label>
+                  <input
+                    id="enf-officer-name"
+                    type="text"
+                    value={officerName}
+                    onChange={(e) => setOfficerName(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="enf-jurisdiction"
+                    className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                  >
+                    Jurisdiction Circle
+                  </label>
+                  <input
+                    id="enf-jurisdiction"
+                    type="text"
+                    value={jurisdiction}
+                    onChange={(e) => setJurisdiction(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                {enforcementModalType === 'seizure_memo' && (
+                  <div>
+                    <label
+                      htmlFor="enf-seized-qty"
+                      className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                    >
+                      Seized Stock Quantity
+                    </label>
+                    <input
+                      id="enf-seized-qty"
+                      type="text"
+                      value={seizedQuantity}
+                      onChange={(e) => setSeizedQuantity(e.target.value)}
+                      placeholder="e.g., 48 sealed packs (Lot B-21)"
+                      className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                    />
+                  </div>
+                )}
+
+                {enforcementModalType === 'compounding_order' && (
+                  <div>
+                    <label
+                      htmlFor="enf-fee"
+                      className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                    >
+                      Compounding Sum (₹ INR)
+                    </label>
+                    <input
+                      id="enf-fee"
+                      type="number"
+                      min="0"
+                      step="100"
+                      value={compoundingFeeInr}
+                      onChange={(e) => setCompoundingFeeInr(e.target.value)}
+                      placeholder="5000"
+                      className="w-full px-3 py-2 text-sm font-mono bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="enf-notes"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                >
+                  Contravention Particulars &amp; Statutory Remarks *
+                </label>
+                <textarea
+                  id="enf-notes"
+                  rows={3}
+                  required
+                  value={enforcementNotes}
+                  onChange={(e) => setEnforcementNotes(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+
+              {enforcementError && (
+                <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-400">
+                  {enforcementError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setEnforcementModalType(null)}
+                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingEnforcement}
+                  className="px-5 py-2 text-sm font-bold text-white bg-gradient-to-r from-red-700 to-rose-700 hover:from-red-600 hover:to-rose-600 rounded-xl disabled:opacity-60"
+                >
+                  {isSubmittingEnforcement ? 'Recording...' : 'Issue Statutory Instrument'}
                 </button>
               </div>
             </form>

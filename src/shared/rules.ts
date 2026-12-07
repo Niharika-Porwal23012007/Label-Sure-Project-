@@ -5,6 +5,7 @@ export const CATEGORY_LABELS: Record<ProductCategory, string> = {
   beverages: 'Packaged Beverages & Mixes',
   cosmetics: 'Cosmetics & Personal Care',
   household_goods: 'Household & Consumer Goods',
+  pharma_otc: 'OTC Pharma & Health Supplements',
   imported_goods: 'Imported Pre-Packaged Goods',
 };
 
@@ -85,7 +86,7 @@ export const DEFAULT_RULES_V1_2_0: RuleDefinition[] = [
     title: 'Unit Sale Price (USP) Declaration',
     legalReference: 'Rule 6(1)(e) Amendment 2022, LMPC Rules, 2011',
     statutoryFramework: 'LMPC_2011',
-    categoryApplicability: ['packaged_food', 'beverages', 'cosmetics', 'household_goods'],
+    categoryApplicability: ['packaged_food', 'beverages', 'cosmetics', 'household_goods', 'pharma_otc'],
     originApplicability: 'all',
     requiredField: 'unit_sale_price',
     evaluationType: 'unit_sale_price_rule',

@@ -262,3 +262,61 @@ test('buildPublicNotices and buildGovtPortalDossier surface critical notices and
   assert.ok(dossier.summaryText.includes('Classic Salted Potato Chips'));
   assert.ok(dossier.summaryText.includes('ANA-123'));
 });
+
+test('verifyFssaiLicenseOriginality and computeNutritionProfile return Not Applicable for non-food categories', () => {
+  for (const cat of ['cosmetics', 'household_goods', 'pharma_otc'] as const) {
+    const fssai = verifyFssaiLicenseOriginality([], undefined, cat);
+    assert.equal(fssai.applicable, false);
+    assert.equal(fssai.licenseTier, 'Not Applicable (Non-Food)');
+
+    const nutri = computeNutritionProfile([], {
+      productNameHint: 'Hand Cream',
+      category: cat,
+      origin: 'domestic',
+      isWholesale: false,
+    });
+    assert.equal(nutri.available, false);
+    assert.ok(nutri.alerts[0].includes('Non-Food Commodity'));
+  }
+});
+
+test('matchCompanyStandards matches reordered uppercase product tokens like POTATO CHIPS CLASSIC SALTED', () => {
+  const catalog: DatasetProduct[] = [
+    {
+      code: '8901491101837',
+      productName: 'Classic Salted Potato Chips',
+      brands: 'Uncle Chipps',
+      quantity: '120 g',
+      category: 'packaged_food',
+      origin: 'domestic',
+      manufacturingPlaces: 'Indore, India',
+      origins: null,
+      categoriesText: 'Potato chips',
+      ingredientsText: 'Potatoes, Edible Vegetable Oil, Salt',
+      labelsTags: [],
+      scansCount: 15,
+      sourceSplit: 'food.parquet',
+      qrGroundTruthJson: '{"barcode":"8901491101837"}',
+      images: [],
+    },
+  ];
+
+  const match = matchCompanyStandards(
+    [
+      makeField('product_name', 'POTATO CHIPS CLASSIC SALTED'),
+      makeField('net_quantity', '120g'),
+      makeField('manufacturer_details', 'Uncle Chipps Foods Pvt Ltd'),
+    ],
+    { ...FOOD_CTX, productNameHint: 'POTATO CHIPS CLASSIC SALTED' },
+    { available: false, source: 'none', rawPayload: null, parsedDigitalData: null, comparisons: [] },
+    catalog
+  );
+
+  assert.equal(match.matched, true);
+  const nameRow = match.comparisons.find((c) => c.attribute === 'Published Product Name');
+  const qtyRow = match.comparisons.find((c) => c.attribute === 'Standard Net Quantity');
+  assert.equal(nameRow?.status, 'MATCH');
+  assert.equal(qtyRow?.status, 'MATCH');
+  assert.equal(match.overallMatchStatus, 'MATCH');
+});
+

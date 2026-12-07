@@ -1,18 +1,29 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Camera,
   Eye,
   FileText,
   History,
   LayoutDashboard,
+  Loader2,
   MessageSquareWarning,
+  ScanLine,
   ShieldCheck,
+  Upload,
+  X,
 } from 'lucide-react';
 import type { UserIdentity } from '../../shared/authTypes';
 import { getEnrichedAnalysisInsights } from '../../shared/productIntelligence';
 import { getRoleSpec } from '../../shared/rolePermissions';
 import { CATEGORY_LABELS } from '../../shared/rules';
-import type { AnalysisRecord, ConsumerComplaint } from '../../shared/types';
+import type {
+  AnalysisRecord,
+  ConsumerComplaint,
+  PackageOrigin,
+  ProductCategory,
+} from '../../shared/types';
+import { fetchApiJson } from '../../utils/api';
 import type { AppTheme } from '../../utils/theme';
 import { useLanguage } from '../../utils/languageContext';
 import {
@@ -68,9 +79,19 @@ export function PublicDashboard({
   const [activeView, setActiveView] = useState<PublicViewTab>('overview');
   const [complaintPrefill, setComplaintPrefill] = useState<ComplaintPrefill | null>(null);
   const [highlightedComplaintId, setHighlightedComplaintId] = useState<string | null>(null);
+  const [showQuickScan, setShowQuickScan] = useState(false);
+  const [scanFiles, setScanFiles] = useState<File[]>([]);
+  const [scanProductName, setScanProductName] = useState('');
+  const [scanCategory, setScanCategory] = useState<ProductCategory>('packaged_food');
+  const [scanOrigin, setScanOrigin] = useState<PackageOrigin>('domestic');
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<AnalysisRecord | null>(null);
+  const quickScanFileRef = useRef<HTMLInputElement | null>(null);
   const { t } = useLanguage();
 
   const roleSpec = getRoleSpec('public');
+  const isHydrating = isLoadingHistory && analyses.length === 0;
   const flaggedReports = useMemo(
     () => analyses.filter((a) => a.overallStatus === 'FAIL' || a.overallStatus === 'WARNING'),
     [analyses]
@@ -87,7 +108,39 @@ export function PublicDashboard({
   function handleFileComplaintFromReport(analysis: AnalysisRecord) {
     setComplaintPrefill(buildComplaintPrefillFromAnalysis(analysis));
     onSelectAnalysis(null);
+    setShowQuickScan(false);
     setActiveView('complaints');
+  }
+
+  async function handleRunQuickScan(e: React.FormEvent) {
+    e.preventDefault();
+    if (scanFiles.length === 0) {
+      setScanError('Please select 1 or 2 package photos to run Quick Label Scan.');
+      return;
+    }
+    setIsScanning(true);
+    setScanError(null);
+    try {
+      const formData = new FormData();
+      scanFiles.slice(0, 2).forEach((file) => formData.append('images', file));
+      formData.append('productNameHint', scanProductName.trim());
+      formData.append('category', scanCategory);
+      formData.append('origin', scanOrigin);
+
+      const { res, data } = await fetchApiJson<{ scan?: AnalysisRecord; error?: string }>(
+        '/api/public/quick-scan',
+        { method: 'POST', body: formData },
+        { maxRetries: 2 }
+      );
+      if (!res.ok || !data.scan) {
+        throw new Error(data.error || 'Quick label scan failed.');
+      }
+      setScanResult(data.scan);
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Unable to complete quick label scan.');
+    } finally {
+      setIsScanning(false);
+    }
   }
 
   const navItems: Array<DashboardNavItem<PublicViewTab>> = [
@@ -100,13 +153,13 @@ export function PublicDashboard({
       id: 'history',
       label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400" />,
-      badge: analyses.length,
+      badge: isHydrating ? '…' : analyses.length,
     },
     {
       id: 'complaints',
       label: t('navComplaints'),
       icon: <MessageSquareWarning className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />,
-      badge: openComplaintsCount,
+      badge: isHydrating ? '…' : openComplaintsCount,
     },
   ];
 
@@ -151,8 +204,20 @@ export function PublicDashboard({
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <button
                 type="button"
+                data-testid="public-quick-scan-btn"
+                onClick={() => {
+                  setShowQuickScan(true);
+                  setScanError(null);
+                }}
+                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-bold text-violet-950 bg-white hover:bg-violet-50 rounded-xl shadow-xs transition-colors whitespace-nowrap"
+              >
+                <ScanLine className="w-4 h-4" />
+                <span>Quick Label Scan</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTo('history')}
-                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-violet-950 bg-white hover:bg-violet-50 rounded-xl shadow-xs transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl transition-colors whitespace-nowrap"
               >
                 <FileText className="w-4 h-4" />
                 <span dir="auto">{t('browseReportsBtn')}</span>
@@ -175,7 +240,7 @@ export function PublicDashboard({
                 Published Product Reports
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-violet-700 dark:text-violet-400">
-                {analyses.length}
+                {isHydrating ? '…' : analyses.length}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Read-only verification archive
@@ -187,7 +252,7 @@ export function PublicDashboard({
                 Flagged Non-Compliant Packs
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">
-                {flaggedReports.length}
+                {isHydrating ? '…' : flaggedReports.length}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Click any report to file a complaint
@@ -196,13 +261,13 @@ export function PublicDashboard({
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
               <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Active Consumer Tickets
+                My Consumer Tickets
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
-                {openComplaintsCount}
+                {isHydrating ? '…' : openComplaintsCount}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                {complaints.length} total citizen reports
+                {complaints.length} tracked by this session
               </div>
             </div>
           </section>
@@ -386,6 +451,215 @@ export function PublicDashboard({
           onComplaintCreated={onComplaintCreated}
           onComplaintUpdated={onComplaintUpdated}
         />
+      )}
+
+      {/* Consumer Quick Label Scan Modal */}
+      {showQuickScan && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-scan-title"
+          className="fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-5 shadow-xl my-8">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3
+                  id="quick-scan-title"
+                  className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2"
+                >
+                  <ScanLine className="w-5 h-5 text-violet-600 dark:text-violet-400" />
+                  <span>Quick Consumer Label Scan</span>
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  Upload 1–2 photos of any packaged product before buying to verify MRP, FSSAI license, and Health Score.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Quick Label Scan"
+                onClick={() => setShowQuickScan(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRunQuickScan} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="qscan-name"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Product Name (Optional)
+                </label>
+                <input
+                  id="qscan-name"
+                  type="text"
+                  value={scanProductName}
+                  onChange={(e) => setScanProductName(e.target.value)}
+                  placeholder="e.g., Classic Salted Potato Chips"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="qscan-category"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Category
+                  </label>
+                  <select
+                    id="qscan-category"
+                    value={scanCategory}
+                    onChange={(e) => setScanCategory(e.target.value as ProductCategory)}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                  >
+                    {(Object.entries(CATEGORY_LABELS) as Array<[ProductCategory, string]>).map(
+                      ([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="qscan-origin"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Origin
+                  </label>
+                  <select
+                    id="qscan-origin"
+                    value={scanOrigin}
+                    onChange={(e) => setScanOrigin(e.target.value as PackageOrigin)}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="domestic">Domestic (India)</option>
+                    <option value="imported">Imported</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <input
+                  ref={quickScanFileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    const list = Array.from(e.target.files ?? []).slice(0, 2);
+                    setScanFiles(list);
+                    setScanError(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => quickScanFileRef.current?.click()}
+                  className="w-full p-4 rounded-xl border-2 border-dashed border-violet-300 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-sm font-semibold text-violet-900 dark:text-violet-200 flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>
+                    {scanFiles.length > 0
+                      ? `${scanFiles.length} photo${scanFiles.length === 1 ? '' : 's'} selected (${scanFiles.map((f) => f.name).join(', ')})`
+                      : 'Upload Front / Back Pack Photos (Max 2)'}
+                  </span>
+                </button>
+              </div>
+
+              {scanError && (
+                <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-400">
+                  {scanError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowQuickScan(false)}
+                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={isScanning}
+                  className="inline-flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-gradient-to-r from-violet-700 to-indigo-700 hover:from-violet-600 hover:to-indigo-600 rounded-xl disabled:opacity-60"
+                >
+                  {isScanning ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Scanning Label...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="w-4 h-4" />
+                      <span>Run Instant Check</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {scanResult && (
+              <div
+                data-testid="quick-scan-result"
+                className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-extrabold text-sm text-slate-900 dark:text-white">
+                    {scanResult.productContext.productNameHint || 'Quick Scan Verdict'}
+                  </div>
+                  <StatusBadge status={scanResult.overallStatus} />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="text-slate-500">Rules Passed</div>
+                    <div className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                      {scanResult.summaryCounts.pass} / {scanResult.summaryCounts.total}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="text-slate-500">Health Score</div>
+                    <div className="font-mono font-bold text-teal-700 dark:text-teal-400">
+                      {scanResult.nutritionProfile?.available
+                        ? `${scanResult.nutritionProfile.healthScore}/100 (${scanResult.nutritionProfile.nutriGrade})`
+                        : 'N/A — Non-Food'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="text-slate-500">FSSAI Check</div>
+                    <div className="font-mono font-bold text-indigo-700 dark:text-indigo-400">
+                      {scanResult.fssaiVerification?.applicable === false
+                        ? 'N/A — Non-Food'
+                        : scanResult.fssaiVerification?.isOriginalPattern
+                          ? '14-Digit Valid'
+                          : 'Flagged'}
+                    </div>
+                  </div>
+                </div>
+
+                {scanResult.overallStatus !== 'PASS' && (
+                  <button
+                    type="button"
+                    onClick={() => handleFileComplaintFromReport(scanResult)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-red-700 hover:bg-red-600 rounded-xl transition-colors"
+                  >
+                    <MessageSquareWarning className="w-4 h-4" />
+                    <span>Report Violation to Govt Portal</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </RoleDashboardShell>
   );

@@ -161,6 +161,7 @@ export function ComplaintsView({
     highlightedComplaintId ?? complaints[0]?.complaintId ?? null
   );
   const [triageStatus, setTriageStatus] = useState<ComplaintStatus>('under_review');
+  const [triageOfficer, setTriageOfficer] = useState('');
   const [triageNote, setTriageNote] = useState('');
   const [triageError, setTriageError] = useState<string | null>(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -291,6 +292,7 @@ export function ComplaintsView({
   useEffect(() => {
     if (selectedComplaint) {
       setTriageStatus(selectedComplaint.status);
+      setTriageOfficer(selectedComplaint.assignedOfficer ?? '');
       setTriageNote(selectedComplaint.resolutionNote ?? '');
       setTriageError(null);
     }
@@ -389,6 +391,7 @@ export function ComplaintsView({
         body: JSON.stringify({
           role,
           status: triageStatus,
+          assignedOfficer: triageOfficer.trim() || undefined,
           resolutionNote: triageNote,
         }),
       });
@@ -405,8 +408,18 @@ export function ComplaintsView({
 
   const roleSpec = getRoleSpec(role);
   const canTriage = canRolePerform(role, 'triage_complaint');
+  const isOfficerPortal = role === 'inspector' || role === 'maintainer';
   // Keep reference to onComplaintCreated for prop contract compatibility
   void onComplaintCreated;
+
+  const triageCounts = useMemo(() => {
+    return {
+      submitted: complaints.filter((c) => c.status === 'submitted').length,
+      underReview: complaints.filter((c) => c.status === 'under_review').length,
+      escalated: complaints.filter((c) => c.status === 'escalated').length,
+      resolved: complaints.filter((c) => c.status === 'resolved').length,
+    };
+  }, [complaints]);
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -417,7 +430,9 @@ export function ComplaintsView({
             {roleSpec.complaintsPageCopy.title}
           </h1>
           <p className="mt-1 text-sm text-rose-100">
-            Pre-fill your grievance details from product reports and register directly on the official Government of India consumer / food safety portal in one click.
+            {isOfficerPortal
+              ? 'Investigate citizen MRP overcharging & label grievances, assign Legal Metrology circle officers, and update statutory enforcement status.'
+              : 'Pre-fill your grievance details from product reports and register directly on the official Government of India consumer / food safety portal in one click.'}
           </p>
         </div>
         <div className="text-sm font-mono tabular-nums text-white bg-white/10 border border-white/15 px-3.5 py-2 rounded-xl whitespace-nowrap shrink-0">
@@ -425,13 +440,134 @@ export function ComplaintsView({
         </div>
       </div>
 
-      {/* Main Split: Left Pre-Filled Govt Portal Form | Right Escalation & Triage Tracker */}
+      {/* Main Split: Left (Officer Triage Queue OR Public Citizen Grievance Form) | Right Escalation & Triage Tracker */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left: Pre-Filled Govt Portal Grievance Box */}
-        <form
-          onSubmit={handlePrepareGovtPortalRedirect}
-          className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs"
-        >
+        {isOfficerPortal ? (
+          <aside
+            data-testid="officer-triage-summary-panel"
+            className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs"
+          >
+            <div className="px-6 py-4 bg-gradient-to-r from-blue-50 to-indigo-50/70 dark:from-blue-950/45 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-blue-700 dark:text-blue-400 shrink-0" />
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                Enforcement Triage &amp; Officer Assignment
+              </h2>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('submitted')}
+                  className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-left hover:border-blue-400 transition-colors"
+                >
+                  <div className="text-xs font-semibold text-blue-800 dark:text-blue-300">
+                    New Submitted
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold font-mono text-blue-700 dark:text-blue-400">
+                    {triageCounts.submitted}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('under_review')}
+                  className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-left hover:border-amber-400 transition-colors"
+                >
+                  <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                    Under Review
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold font-mono text-amber-700 dark:text-amber-400">
+                    {triageCounts.underReview}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('escalated')}
+                  className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-left hover:border-rose-400 transition-colors"
+                >
+                  <div className="text-xs font-semibold text-rose-800 dark:text-rose-300">
+                    Escalated
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold font-mono text-red-700 dark:text-red-400">
+                    {triageCounts.escalated}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('resolved')}
+                  className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-left hover:border-emerald-400 transition-colors"
+                >
+                  <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                    Resolved
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold font-mono text-emerald-700 dark:text-emerald-400">
+                    {triageCounts.resolved}
+                  </div>
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Priority Escalations Queue
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('all')}
+                    className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Show All
+                  </button>
+                </div>
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
+                  {complaints
+                    .filter((c) => c.status === 'escalated' || c.status === 'submitted')
+                    .slice(0, 4)
+                    .map((c) => (
+                      <button
+                        key={c.complaintId}
+                        type="button"
+                        onClick={() => setSelectedComplaintId(c.complaintId)}
+                        className="w-full text-left p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {c.productName}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {c.complaintId} · {c.location.city}, {c.location.state}
+                          </div>
+                        </div>
+                        <span className="font-mono text-xs font-bold text-rose-700 dark:text-rose-400 shrink-0">
+                          {STATUS_LABELS[c.status].label}
+                        </span>
+                      </button>
+                    ))}
+                  {complaints.filter((c) => c.status === 'escalated' || c.status === 'submitted')
+                    .length === 0 && (
+                    <div className="p-4 text-xs text-slate-500 dark:text-slate-400">
+                      No pending escalated or unreviewed tickets.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                <div className="font-bold text-slate-900 dark:text-white">
+                  Inspector Workflow
+                </div>
+                <p className="leading-relaxed">
+                  Select any ticket on the right to inspect MRP/FSSAI proof photos, assign a Legal Metrology circle officer, or transition ticket status to <strong>Under Review</strong>, <strong>Escalated</strong>, or <strong>Resolved</strong>.
+                </p>
+              </div>
+            </div>
+          </aside>
+        ) : (
+          /* Left: Pre-Filled Govt Portal Grievance Box (Public Consumer Portal only) */
+          <form
+            onSubmit={handlePrepareGovtPortalRedirect}
+            className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs"
+          >
           <div className="px-6 py-4 bg-gradient-to-r from-rose-50 to-amber-50/70 dark:from-rose-950/45 dark:to-slate-900 border-b border-rose-100 dark:border-slate-800 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Landmark className="w-5 h-5 text-rose-700 dark:text-rose-400 shrink-0" />
@@ -853,6 +989,7 @@ export function ComplaintsView({
             </button>
           </div>
         </form>
+        )}
 
         {/* Right: Tracked Enforcement Cases & Escalations */}
         <div className="lg:col-span-7 space-y-6">
@@ -869,12 +1006,12 @@ export function ComplaintsView({
                   className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-blue-600"
                 />
               </div>
-              <div className="inline-flex items-center gap-1 p-1 bg-indigo-50/80 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 rounded-xl overflow-x-auto max-w-full">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-indigo-50/80 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 rounded-xl max-w-full">
                 {(
                   [
                     ['all', 'All'],
                     ['submitted', 'Submitted'],
-                    ['under_review', 'Reviewing'],
+                    ['under_review', 'Under Review'],
                     ['escalated', 'Escalated'],
                     ['resolved', 'Resolved'],
                   ] as const
@@ -1057,9 +1194,12 @@ export function ComplaintsView({
                     </h4>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="triage-status" className="sr-only">
+                      <label
+                        htmlFor="triage-status"
+                        className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      >
                         Ticket Status
                       </label>
                       <select
@@ -1075,8 +1215,27 @@ export function ComplaintsView({
                         <option value="dismissed">Dismissed</option>
                       </select>
                     </div>
+                    <div>
+                      <label
+                        htmlFor="triage-officer"
+                        className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      >
+                        Assigned Inspector / Circle Desk
+                      </label>
+                      <input
+                        id="triage-officer"
+                        type="text"
+                        value={triageOfficer}
+                        onChange={(e) => setTriageOfficer(e.target.value)}
+                        placeholder="e.g., Inspector R. Sharma (West Circle)"
+                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-xl"
+                      />
+                    </div>
                     <div className="sm:col-span-2">
-                      <label htmlFor="triage-note" className="sr-only">
+                      <label
+                        htmlFor="triage-note"
+                        className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      >
                         Resolution or Inspection Note
                       </label>
                       <input

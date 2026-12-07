@@ -273,7 +273,10 @@ export type TranslationKey =
   | 'publicNoticesHeading'
   | 'govtComplaintCardTitle'
   | 'oneClickGovtRedirectBtn'
-  | 'standingGpsHeading';
+  | 'standingGpsHeading'
+  | 'eightScheduleSubtitle'
+  | 'lightMode'
+  | 'darkMode';
 
 export type TranslationDictionary = Record<TranslationKey, string>;
 
@@ -332,6 +335,9 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   govtComplaintCardTitle: 'Pre-Fill & Redirect to Govt Portal',
   oneClickGovtRedirectBtn: '1-Click Pre-Fill & Redirect to Govt Portal',
   standingGpsHeading: 'Standing GPS Location',
+  eightScheduleSubtitle: '22 Eighth Schedule Official Languages + English (23 Languages)',
+  lightMode: 'Light',
+  darkMode: 'Dark',
 };
 
 const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<TranslationDictionary>> = {
@@ -390,6 +396,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     govtComplaintCardTitle: 'सरकारी पोर्टल के लिए पूर्व-भराव एवं रीडायरेक्ट',
     oneClickGovtRedirectBtn: '1-क्लिक में सरकारी पोर्टल पर शिकायत भेजें',
     standingGpsHeading: 'वर्तमान जीपीएस स्थान',
+    eightScheduleSubtitle: 'संविधान की आठवीं अनुसूची की 22 आधिकारिक भाषाएँ + अंग्रेज़ी (23 भाषाएँ)',
+    lightMode: 'लाइट',
+    darkMode: 'डार्क',
   },
   bn: {
     govHeaderBanner: 'উপভোক্তা বিষয়ক, খাদ্য ও গণবণ্টন মন্ত্রক · ভারত সরকার',
@@ -419,6 +428,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'ভাষা',
     healthScoreLabel: 'পুষ্টি স্বাস্থ্য স্কোর',
     oneClickGovtRedirectBtn: '১-ক্লিকে সরকারি পোর্টালে অভিযোগ পাঠান',
+    eightScheduleSubtitle: 'অষ্টম তফসিলের ২২টি সরকারি ভাষা + ইংরেজি (২৩টি ভাষা)',
+    lightMode: 'হালকা',
+    darkMode: 'গাঢ়',
   },
   te: {
     govHeaderBanner: 'వినియోగదారుల వ్యవహారాలు, ఆహారం & ప్రజా పంపిణీ మంత్రిత్వ శాఖ · భారత ప్రభుత్వం',
@@ -448,6 +460,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'భాష',
     healthScoreLabel: 'పోషకాహార ఆరోగ్య స్కోరు',
     oneClickGovtRedirectBtn: '1-క్లిక్ ప్రభుత్వ పోర్టల్‌కు పంపండి',
+    eightScheduleSubtitle: 'ఎనిమిదవ షెడ్యూల్‌లోని 22 అధికారిక భాషలు + ఇంగ్లీష్ (23 భాషలు)',
+    lightMode: 'లైట్',
+    darkMode: 'డార్క్',
   },
   mr: {
     govHeaderBanner: 'ग्राहक व्यवहार, अन्न आणि सार्वजनिक वितरण मंत्रालय · भारत सरकार',
@@ -477,6 +492,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'भाषा',
     healthScoreLabel: 'पोषण आरोग्य गुण',
     oneClickGovtRedirectBtn: '१-क्लिक सरकारी पोर्टलवर तक्रार पाठवा',
+    eightScheduleSubtitle: 'आठव्या अनुसूचीतील २२ अधिकृत भाषा + इंग्रजी (२३ भाषा)',
+    lightMode: 'प्रकाश',
+    darkMode: 'गडद',
   },
   ta: {
     govHeaderBanner: 'நுகர்வோர் விவகாரங்கள், உணவு மற்றும் பொது விநியோக அமைச்சகம் · இந்திய அரசு',
@@ -506,6 +524,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'மொழி',
     healthScoreLabel: 'ஊட்டச்சத்து சுகாதார மதிப்பெண்',
     oneClickGovtRedirectBtn: '1-கிளிக்கில் அரசு போர்ட்டலுக்கு அனுப்பவும்',
+    eightScheduleSubtitle: 'எட்டாவது அட்டவணையின் 22 அதிகாரப்பூர்வ மொழிகள் + ஆங்கிலம் (23 மொழிகள்)',
+    lightMode: 'ஒளி',
+    darkMode: 'இருள்',
   },
   ur: {
     govHeaderBanner: 'وزارت امور صارفین، خوراک و عوامی تقسیم · حکومت ہند',
@@ -535,6 +556,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'زبان',
     healthScoreLabel: 'غذائی صحت کا اسکور',
     oneClickGovtRedirectBtn: '1-کلک سرکاری پورٹل پر شکایت بھیجیں',
+    eightScheduleSubtitle: 'آٹھویں شیڈول کی 22 سرکاری زبانیں + انگریزی (23 زبانیں)',
+    lightMode: 'روشن',
+    darkMode: 'تاریک',
   },
   gu: {
     govHeaderBanner: 'ગ્રાહક બાબતો, ખાદ્ય અને જાહેર વિતરણ મંત્રાલય · ભારત સરકાર',
@@ -564,6 +588,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'ભાષા',
     healthScoreLabel: 'પોષણ સ્વાસ્થ્ય સ્કોર',
     oneClickGovtRedirectBtn: '૧-ક્લિકમાં સરકારી પોર્ટલ પર મોકલો',
+    eightScheduleSubtitle: 'આઠમી અનુસૂચિની ૨૨ સત્તાવાર ભાષાઓ + અંગ્રેજી (૨૩ ભાષાઓ)',
+    lightMode: 'લાઇટ',
+    darkMode: 'ડાર્ક',
   },
   kn: {
     govHeaderBanner: 'ಗ್ರಾಹಕ ವ್ಯವಹಾರಗಳು, ಆಹಾರ ಮತ್ತು ಸಾರ್ವಜನಿಕ ವಿತರಣಾ ಸಚಿವಾಲಯ · ಭಾರತ ಸರ್ಕಾರ',
@@ -593,6 +620,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'ಭಾಷೆ',
     healthScoreLabel: 'ಪೌಷ್ಟಿಕಾಂಶ ಆರೋಗ್ಯ ಸ್ಕೋರ್',
     oneClickGovtRedirectBtn: '1-ಕ್ಲಿಕ್ ಸರ್ಕಾರಿ ಪೋರ್ಟಲ್‌ಗೆ ಕಳುಹಿಸಿ',
+    eightScheduleSubtitle: 'ಎಂಟನೇ ಅನುಸೂಚಿಯ 22 ಅಧಿಕೃತ ಭಾಷೆಗಳು + ಇಂಗ್ಲಿಷ್ (23 ಭಾಷೆಗಳು)',
+    lightMode: 'ಬೆಳಕು',
+    darkMode: 'ಕತ್ತಲೆ',
   },
   or: {
     govHeaderBanner: 'ଖାଉଟି ବ୍ୟାପାର, ଖାଦ୍ୟ ଓ ସାଧାରଣ ବଣ୍ଟନ ମନ୍ତ୍ରଣାଳୟ · ଭାରତ ସରକାର',
@@ -622,6 +652,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'ଭାଷା',
     healthScoreLabel: 'ପୁଷ୍ଟି ସ୍ୱାସ୍ଥ୍ୟ ସ୍କୋର',
     oneClickGovtRedirectBtn: '୧-କ୍ଲିକ୍ ସରକାରୀ ପୋର୍ଟାଲକୁ ପଠାନ୍ତୁ',
+    eightScheduleSubtitle: 'ଅଷ୍ଟମ ଅନୁସୂଚୀର ୨୨ଟି ସରକାରୀ ଭାଷା + ଇଂରାଜୀ (୨୩ଟି ଭାଷା)',
+    lightMode: 'ହାଲୁକା',
+    darkMode: 'ଗାଢ଼',
   },
   ml: {
     govHeaderBanner: 'ഉപഭോക്തൃകാര്യ, ഭക്ഷ്യ, പൊതുവിതരണ മന്ത്രാലയം · ഭാരത സർക്കാർ',
@@ -651,6 +684,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'ഭാഷ',
     healthScoreLabel: 'പോഷകാഹാര സ്കോർ',
     oneClickGovtRedirectBtn: '1-ക്ലിക്കിൽ സർക്കാർ പോർട്ടലിലേക്ക് അയക്കുക',
+    eightScheduleSubtitle: 'എട്ടാം ഷെഡ്യൂളിലെ 22 ഔദ്യോഗിക ഭാഷകൾ + ഇംഗ്ലീഷ് (23 ഭാഷകൾ)',
+    lightMode: 'ലൈറ്റ്',
+    darkMode: 'ഡാർക്ക്',
   },
   pa: {
     govHeaderBanner: 'ਖਪਤਕਾਰ ਮਾਮਲੇ, ਖੁਰਾਕ ਅਤੇ ਜਨਤਕ ਵੰਡ ਮੰਤਰਾਲਾ · ਭਾਰਤ ਸਰਕਾਰ',
@@ -680,6 +716,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     dashboardLanguageLabel: 'ਭਾਸ਼ਾ',
     healthScoreLabel: 'ਪੋਸ਼ਣ ਸਿਹਤ ਸਕੋਰ',
     oneClickGovtRedirectBtn: '1-ਕਲਿੱਕ ਨਾਲ ਸਰਕਾਰੀ ਪੋਰਟਲ ਤੇ ਭੇਜੋ',
+    eightScheduleSubtitle: 'ਅੱਠਵੀਂ ਅਨੁਸੂਚੀ ਦੀਆਂ 22 ਅਧਿਕਾਰਤ ਭਾਸ਼ਾਵਾਂ + ਅੰਗਰੇਜ਼ੀ (23 ਭਾਸ਼ਾਵਾਂ)',
+    lightMode: 'ਲਾਈਟ',
+    darkMode: 'ਡਾਰਕ',
   },
   as: {
     govHeaderBanner: 'গ্ৰাহক পৰিক্ৰমা, খাদ্য আৰু ৰাজহুৱা বিতৰণ মন্ত্ৰালয় · ভাৰত চৰকাৰ',
@@ -701,6 +740,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     navComplaints: 'অভিযোগ পৰ্টেল',
     signOutBtn: 'ছাইন আউট',
     dashboardLanguageLabel: 'ভাষা',
+    eightScheduleSubtitle: 'অষ্টম অনুসূচীৰ ২২টা চৰকাৰী ভাষা + ইংৰাজী (২৩টা ভাষা)',
+    lightMode: 'লাইট',
+    darkMode: 'ডাৰ্ক',
   },
   mai: {
     step1Badge: 'चरण 1 / 2 · पसिंदीदा आधिकारिक भाषा',
@@ -713,6 +755,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     signInSubmitBtn: 'डैशबोर्ड मे साइन इन करू',
     dashboardLanguageLabel: 'भाषा',
     signOutBtn: 'साइन आउट',
+    eightScheduleSubtitle: 'आठम अनुसूची के 22 आधिकारिक भाषा + अंग्रेजी (23 भाषा)',
+    lightMode: 'लाइट',
+    darkMode: 'डार्क',
   },
   sat: {
     step1Badge: 'ᱛᱷᱚᱠ ᱑ / ᱒ · ᱠᱩᱥᱤᱭᱟᱜ ᱥᱚᱨᱠᱟᱨᱤ ᱯᱟᱹᱨᱥᱤ',
@@ -723,6 +768,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     selectedLanguageLabel: 'ᱵᱟᱪᱷᱟᱣ ᱟᱠᱟᱱ ᱯᱟᱹᱨᱥᱤ',
     gatewayHeading: 'ᱟᱢᱟᱜ LabelSure ᱯᱳᱨᱴᱟᱞ ᱨᱮ ᱥᱟᱭᱤᱱ ᱤᱱ ᱢᱮ',
     dashboardLanguageLabel: 'ᱯᱟᱹᱨᱥᱤ',
+    eightScheduleSubtitle: 'ᱤᱨᱟᱹᱞ ᱛᱟᱞᱤᱠᱟ ᱨᱮᱭᱟᱜ ᱒᱒ ᱥᱚᱨᱠᱟᱨᱤ ᱯᱟᱹᱨᱥᱤ + ᱤᱝᱨᱟᱹᱡᱤ (᱒᱓ ᱯᱟᱹᱨᱥᱤ)',
+    lightMode: 'ᱢᱟᱨᱥᱟᱞ',
+    darkMode: 'ᱧᱩᱛ',
   },
   ks: {
     step1Badge: 'قدم ۱ / ۲ · سرکاری زبان',
@@ -733,6 +781,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     selectedLanguageLabel: 'ژٲرِتھ زَبان',
     gatewayHeading: 'LabelSure پورٹل مَنٛز سائن اِن کٔرِو',
     dashboardLanguageLabel: 'زَبان',
+    eightScheduleSubtitle: '۲۲ سرکاری زَبانہٕ + انگریزی (۲۳ زَبانہٕ)',
+    lightMode: 'روشن',
+    darkMode: 'تاریک',
   },
   ne: {
     govHeaderBanner: 'उपभोक्ता मामिला, खाद्य तथा सार्वजनिक वितरण मन्त्रालय · भारत सरकार',
@@ -747,6 +798,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     signInSubmitBtn: 'ड्यासबोर्डमा साइन इन गर्नुहोस्',
     dashboardLanguageLabel: 'भाषा',
     signOutBtn: 'साइन आउट',
+    eightScheduleSubtitle: 'आठौँ अनुसूचीका २२ आधिकारिक भाषाहरू + अंग्रेजी (२३ भाषाहरू)',
+    lightMode: 'हल्का',
+    darkMode: 'गाढा',
   },
   kok: {
     step1Badge: 'पावल १ / २ · आवडची अधिकृत भास',
@@ -758,6 +812,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     gatewayHeading: 'तुमच्या LabelSure पोर्टलाचेर सायन इन करात',
     dashboardLanguageLabel: 'भास',
     signOutBtn: 'सायन आउट',
+    eightScheduleSubtitle: 'आठव्या अनुसूचीच्यो २२ अधिकृत भासो + इंग्लीश (२३ भासो)',
+    lightMode: 'उजवाड',
+    darkMode: 'काळोख',
   },
   sd: {
     step1Badge: 'مرحلو ۱ / ۲ · سرڪاري ٻولي',
@@ -768,6 +825,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     selectedLanguageLabel: 'چونڊيل ٻولي',
     gatewayHeading: 'LabelSure پورٽل ۾ سائن ان ڪريو',
     dashboardLanguageLabel: 'ٻولي',
+    eightScheduleSubtitle: '۲۲ سرڪاري ٻوليون + انگريزي (۲۳ ٻوليون)',
+    lightMode: 'روشن',
+    darkMode: 'تاریک',
   },
   doi: {
     step1Badge: 'चरण 1 / 2 · चुनी दी सरकारी भाशा',
@@ -779,6 +839,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     gatewayHeading: 'अपने LabelSure पोर्टल च साइन इन करो',
     dashboardLanguageLabel: 'भाशा',
     signOutBtn: 'साइन आउट',
+    eightScheduleSubtitle: '२२ सरकारी भाशां + अंग्रेजी (२३ भाशां)',
+    lightMode: 'उजाला',
+    darkMode: 'अंधारा',
   },
   mni: {
     step1Badge: 'তাঙ্কক ১ / ২ · পাম্বা লোন',
@@ -789,6 +852,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     selectedLanguageLabel: 'খনলবা লোন',
     gatewayHeading: 'LabelSure পোর্তেলদা সাইন ইন তৌবিয়ু',
     dashboardLanguageLabel: 'লোন',
+    eightScheduleSubtitle: '২২ ওফিসিয়েল লোন + ইংলিশ (২৩ লোন)',
+    lightMode: 'মঙাল',
+    darkMode: 'অমম্বা',
   },
   brx: {
     step1Badge: 'थाखो १ / २ · मोजां मोननाय राव',
@@ -799,6 +865,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     selectedLanguageLabel: 'सायखजानाय राव',
     gatewayHeading: 'LabelSure पर्टेलाव साइन इन खालाम',
     dashboardLanguageLabel: 'राव',
+    eightScheduleSubtitle: '२२ सरकारी राव + इंराजी (२३ राव)',
+    lightMode: 'सोरां',
+    darkMode: 'खोमसि',
   },
   sa: {
     govHeaderBanner: 'उपभोक्तृकार्य-खाद्य-सार्वजनिकवितरणमन्त्रालयः · भारतसर्वकारः',
@@ -813,6 +882,9 @@ const REGIONAL_PACKS: Record<Exclude<OfficialLanguageCode, 'en'>, Partial<Transl
     signInSubmitBtn: 'कार्यपट्टे प्रविशन्तु',
     dashboardLanguageLabel: 'भाषा',
     signOutBtn: 'बहिर्गच्छन्तु',
+    eightScheduleSubtitle: 'अष्टम-अनुसूच्याः २२ राजभाषाः + आङ्ग्लभाषा (२३ भाषाः)',
+    lightMode: 'प्रकाशः',
+    darkMode: 'तमः',
   },
 };
 

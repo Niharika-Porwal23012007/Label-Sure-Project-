@@ -2,6 +2,8 @@ import type { UserRole } from '../shared/types';
 import { parseValidUserRole } from '../shared/rolePermissions';
 
 let activeApiClientRole: UserRole | null = null;
+const TRACKER_ID_KEY = 'labelsure_public_tracker_id';
+let fallbackTrackerId: string | null = null;
 
 export function setApiClientRole(role: UserRole | null): void {
   activeApiClientRole = role ? parseValidUserRole(role) : null;
@@ -9,6 +11,29 @@ export function setApiClientRole(role: UserRole | null): void {
 
 export function getApiClientRole(): UserRole | null {
   return activeApiClientRole;
+}
+
+export function getClientTrackerId(): string | null {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      let existing = localStorage.getItem(TRACKER_ID_KEY);
+      if (!existing) {
+        const rand =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        existing = `TRK-${rand}`;
+        localStorage.setItem(TRACKER_ID_KEY, existing);
+      }
+      return existing;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  if (!fallbackTrackerId && typeof window !== 'undefined') {
+    fallbackTrackerId = `TRK-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+  return fallbackTrackerId;
 }
 
 export function isHtmlWarmupResponse(status: number, text: string): boolean {
@@ -95,12 +120,17 @@ export async function fetchApiJson<T>(
       if (activeApiClientRole && !mergedHeaders.has('X-User-Role')) {
         mergedHeaders.set('X-User-Role', activeApiClientRole);
       }
-      const finalInit: RequestInit | undefined = activeApiClientRole || resolvedInit
-        ? {
-            ...resolvedInit,
-            headers: mergedHeaders,
-          }
-        : undefined;
+      const trackerId = getClientTrackerId();
+      if (trackerId && !mergedHeaders.has('X-Client-Tracker-Id')) {
+        mergedHeaders.set('X-Client-Tracker-Id', trackerId);
+      }
+      const finalInit: RequestInit | undefined =
+        activeApiClientRole || trackerId || resolvedInit
+          ? {
+              ...resolvedInit,
+              headers: mergedHeaders,
+            }
+          : undefined;
       res = await fetchImpl(input, finalInit);
       lastStatus = res.status;
       lastNetworkError = null;

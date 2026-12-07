@@ -43,7 +43,6 @@ interface InspectorDashboardProps {
   onToggleTheme: () => void;
   onLogout: () => void;
   activeVersionId: string;
-  mapsApiKey: string;
   analyses: AnalysisRecord[];
   isLoadingHistory: boolean;
   complaints: ConsumerComplaint[];
@@ -65,7 +64,6 @@ export function InspectorDashboard({
   onToggleTheme,
   onLogout,
   activeVersionId,
-  mapsApiKey,
   analyses,
   isLoadingHistory,
   complaints,
@@ -108,15 +106,13 @@ export function InspectorDashboard({
     [analyses]
   );
 
+  const isHydrating = isLoadingHistory && analyses.length === 0;
+  // Keep reference to buildComplaintPrefillFromAnalysis for type consistency if needed
+  void buildComplaintPrefillFromAnalysis;
+
   function navigateTo(view: InspectorViewTab) {
     setActiveView(view);
     onSelectAnalysis(null);
-  }
-
-  function handleFileComplaintFromReport(analysis: AnalysisRecord) {
-    setComplaintPrefill(buildComplaintPrefillFromAnalysis(analysis));
-    onSelectAnalysis(null);
-    setActiveView('complaints');
   }
 
   function handleNavigateNotification(alert: SmartNotification) {
@@ -157,7 +153,7 @@ export function InspectorDashboard({
       id: 'history',
       label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-sky-600 dark:text-sky-400" />,
-      badge: analyses.length,
+      badge: isHydrating ? '…' : analyses.length,
     },
     {
       id: 'monitoring',
@@ -170,7 +166,7 @@ export function InspectorDashboard({
       id: 'complaints',
       label: t('navComplaints'),
       icon: <MessageSquareWarning className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />,
-      badge: openComplaints.length,
+      badge: isHydrating ? '…' : openComplaints.length,
     },
   ];
 
@@ -194,7 +190,6 @@ export function InspectorDashboard({
           role="inspector"
           onBack={() => onSelectAnalysis(null)}
           onAnalysisUpdated={onAnalysisUpdated}
-          onFileComplaint={handleFileComplaintFromReport}
         />
       ) : activeView === 'overview' ? (
         <div className="max-w-7xl mx-auto space-y-8">
@@ -239,7 +234,7 @@ export function InspectorDashboard({
                 Field Screenings
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-blue-700 dark:text-blue-400">
-                {analyses.length}
+                {isHydrating ? '…' : analyses.length}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Published inspection logs
@@ -251,7 +246,7 @@ export function InspectorDashboard({
                 Awaiting Officer Review
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
-                {reviewQueue.length}
+                {isHydrating ? '…' : reviewQueue.length}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Flagged / Unverified reports
@@ -263,7 +258,7 @@ export function InspectorDashboard({
                 Open Complaints
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">
-                {openComplaints.length}
+                {isHydrating ? '…' : openComplaints.length}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Requiring inspector triage
@@ -275,7 +270,7 @@ export function InspectorDashboard({
                 Unread Zone Alerts
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-indigo-700 dark:text-indigo-400">
-                {unreadAlertsCount}
+                {isHydrating ? '…' : unreadAlertsCount}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Hotspots &amp; critical flags
@@ -435,7 +430,6 @@ export function InspectorDashboard({
       ) : activeView === 'monitoring' ? (
         <MonitoringDashboardView
           role="inspector"
-          mapsApiKey={mapsApiKey}
           analyses={analyses}
           complaints={complaints}
           notifications={notifications}

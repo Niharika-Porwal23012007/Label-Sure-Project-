@@ -421,18 +421,21 @@ export function mapOffCategory(
   sourceSplit: 'food.parquet' | 'beauty.parquet',
   origin: PackageOrigin
 ): ProductCategory {
-  if (sourceSplit === 'beauty.parquet') return 'cosmetics';
-
   const sanitizedTags = (categoriesTags || []).filter(
     (tag) => tag.toLowerCase() !== 'en:plant-based-foods-and-beverages'
   );
   const joined = `${sanitizedTags.join(' ')} ${categoriesText || ''}`.toLowerCase();
 
+  if (/\b(medicine|antacid|fruit salt|pharma|ayurvedic|pain relief|ointment|balm|bones|supplement|tablet|capsule)\b/.test(joined)) {
+    return 'pharma_otc';
+  }
+  if (/\b(dairies|dairy-desserts|fermented-foods|fermented-milk|fermented-dairy|yogurt|curd|cheese|butter|chips|crisp|crisps|snack|snacks|biscuit|biscuits|cookie|cookies|wafer|wafers|noodle|noodles|namkeen|bhujia)\b/.test(joined)) {
+    return 'packaged_food';
+  }
+  if (sourceSplit === 'beauty.parquet') return 'cosmetics';
+
   if (/\b(cosmetic|beauty|shampoo|conditioner|soap|lotion|cream|cleanser|skincare|hair-care)\b/.test(joined)) {
     return 'cosmetics';
-  }
-  if (/\b(chips|crisp|crisps|snack|snacks|biscuit|biscuits|cookie|cookies|wafer|wafers|noodle|noodles|namkeen|bhujia)\b/.test(joined)) {
-    return 'packaged_food';
   }
   if (
     /\b(beverage|beverages|drink|drinks|tea|teas|coffee|coffees|juice|juices|soda|sodas|soft-drink|carbonated-drinks|water|milk|nectar|energy-drink|syrup)\b/.test(

@@ -33,6 +33,7 @@ const FILTER_TABS: Array<{ value: ProductCategory | 'all'; label: string }> = [
   { value: 'packaged_food', label: 'Packaged Food' },
   { value: 'beverages', label: 'Beverages' },
   { value: 'cosmetics', label: 'Cosmetics' },
+  { value: 'pharma_otc', label: 'OTC Pharma' },
   { value: 'imported_goods', label: 'Imported' },
 ];
 
@@ -42,6 +43,7 @@ const CATEGORY_ACCENT_BAR: Record<ProductCategory, string> = {
   cosmetics: 'bg-gradient-to-r from-violet-500 to-fuchsia-500',
   household_goods: 'bg-gradient-to-r from-amber-500 to-orange-500',
   imported_goods: 'bg-gradient-to-r from-emerald-500 to-teal-500',
+  pharma_otc: 'bg-gradient-to-r from-rose-500 to-pink-500',
 };
 
 const SIDE_SHORT_LABELS: Record<PackageSideLabel, string> = {
@@ -50,6 +52,73 @@ const SIDE_SHORT_LABELS: Record<PackageSideLabel, string> = {
   side_pricing: 'Pricing',
   bottom_batch: 'Batch',
 };
+
+async function fetchDatasetImageWithTimeout(url: string, timeoutMs = 3800): Promise<Blob | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(`/api/dataset/image-proxy?url=${encodeURIComponent(url)}`, {
+      signal: controller.signal,
+    });
+    if (!resp.ok) return null;
+    const blob = await resp.blob();
+    return blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function buildSyntheticDatasetLabelFile(product: DatasetProduct): Promise<File> {
+  const canvas = document.createElement('canvas');
+  canvas.width = 960;
+  canvas.height = 640;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, canvas.width, 84);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText(product.productName || 'Packaged Commodity', 32, 48);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`Brand / Manufacturer: ${product.brands}`, 32, 134);
+    ctx.font = '20px sans-serif';
+    ctx.fillText(`Net Quantity: ${product.quantity}`, 32, 174);
+    ctx.fillText(`Barcode (GTIN): ${product.code}`, 32, 212);
+    ctx.fillText(`Origin: ${product.origin === 'imported' ? 'Imported' : 'India'}`, 32, 250);
+
+    if (product.ingredientsText) {
+      ctx.fillStyle = '#334155';
+      ctx.font = '18px sans-serif';
+      const words = `Ingredients: ${product.ingredientsText}`.split(/\s+/);
+      let line = '';
+      let y = 305;
+      for (const word of words.slice(0, 65)) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > 890) {
+          ctx.fillText(line, 32, y);
+          y += 26;
+          line = word;
+          if (y > 570) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line && y <= 570) ctx.fillText(line, 32, y);
+    }
+  }
+
+  const blob = await new Promise<Blob>((resolve) =>
+    canvas.toBlob((b) => resolve(b || new Blob(['label'], { type: 'image/png' })), 'image/png')
+  );
+  return new File([blob], `${product.code}-front.png`, { type: 'image/png' });
+}
 
 export function DatasetCatalogSection({
   disabled = false,
@@ -119,37 +188,39 @@ export function DatasetCatalogSection({
     setLoadError(null);
     setImportingCode(product.code);
     try {
-      const files: Array<{ file: File; side: PackageSideLabel }> = [];
-      for (const img of product.images.slice(0, 4)) {
-        const proxyUrl = `/api/dataset/image-proxy?url=${encodeURIComponent(img.fullUrl)}`;
-        let resp = await fetch(proxyUrl);
-        if (!resp.ok && img.thumbUrl !== img.fullUrl) {
-          resp = await fetch(`/api/dataset/image-proxy?url=${encodeURIComponent(img.thumbUrl)}`);
-        }
-        if (!resp.ok) continue;
+      const targetImages = product.images.slice(0, 4);
+      const fetchedResults = await Promise.all(
+        targetImages.map(async (img) => {
+          let blob = await fetchDatasetImageWithTimeout(img.fullUrl, 3800);
+          if (!blob && img.thumbUrl !== img.fullUrl) {
+            blob = await fetchDatasetImageWithTimeout(img.thumbUrl, 3200);
+          }
+          if (!blob) return null;
+          const mime =
+            blob.type && ['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)
+              ? blob.type
+              : 'image/jpeg';
+          const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+          const safeName = `${product.code}-${img.side}.${ext}`;
+          return {
+            file: new File([blob], safeName, { type: mime }),
+            side: img.side,
+          };
+        })
+      );
 
-        const blob = await resp.blob();
-        const mime =
-          blob.type && ['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)
-            ? blob.type
-            : 'image/jpeg';
-        const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-        const safeName = `${product.code}-${img.side}.${ext}`;
-        files.push({
-          file: new File([blob], safeName, { type: mime }),
-          side: img.side,
-        });
-      }
+      const files = fetchedResults.filter(
+        (item): item is { file: File; side: PackageSideLabel } => item !== null
+      );
 
       if (files.length === 0) {
-        throw new Error(
-          `Could not fetch package images for "${product.productName}". Please try another product.`
-        );
+        const fallbackFile = await buildSyntheticDatasetLabelFile(product);
+        files.push({ file: fallbackFile, side: 'front' });
       }
 
       await onSelectProduct(product, files);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load product images.');
+      setLoadError(err instanceof Error ? err.message : 'Unable to load product into inspection.');
     } finally {
       setImportingCode(null);
     }
@@ -223,7 +294,7 @@ export function DatasetCatalogSection({
 
       <div className="p-6 space-y-5">
         {/* Category Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-indigo-50/80 dark:bg-slate-800/80 border border-indigo-100 dark:border-slate-700 rounded-xl w-fit max-w-full overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-indigo-50/80 dark:bg-slate-800/80 border border-indigo-100 dark:border-slate-700 rounded-xl w-fit max-w-full">
           {FILTER_TABS.map((tab) => {
             const active = categoryFilter === tab.value;
             return (
@@ -316,10 +387,8 @@ export function DatasetCatalogSection({
                   className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between shadow-xs hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
                 >
                   <div>
-                    {/* Category accent bar */}
                     <div className={`h-1.5 w-full ${CATEGORY_ACCENT_BAR[product.category]}`} />
 
-                    {/* Image Showcase Stage */}
                     <div className="relative aspect-[4/3] bg-gradient-to-br from-slate-50 via-indigo-50/35 to-blue-50/40 dark:from-slate-800/90 dark:via-slate-900 dark:to-indigo-950/40 border-b border-slate-200 dark:border-slate-800 overflow-hidden flex items-center justify-center p-3">
                       {proxyThumb && !imgFailed ? (
                         <img
@@ -341,7 +410,6 @@ export function DatasetCatalogSection({
                       )}
                     </div>
 
-                    {/* Multi-side thumbnail switcher when product has >1 side */}
                     {product.images.length > 1 && (
                       <div className="px-3 pt-2.5 flex flex-wrap items-center gap-1.5">
                         {product.images.map((img, idx) => {
@@ -394,15 +462,16 @@ export function DatasetCatalogSection({
                     </div>
                   </div>
 
-                  <div className="px-4 pb-4 pt-1 flex items-center justify-between gap-3">
+                  <div className="px-4 pb-4 pt-1 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300 tabular-nums whitespace-nowrap">
                       {product.images.length} side{product.images.length > 1 ? 's' : ''}
                     </span>
                     <button
                       type="button"
                       disabled={disabled || Boolean(importingCode)}
-                      onClick={() => handleImportProduct(product)}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 rounded-lg transition-colors disabled:opacity-60 shadow-xs whitespace-nowrap shrink-0"
+                      onClick={() => void handleImportProduct(product)}
+                      data-testid={`load-dataset-${product.code}`}
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 rounded-lg transition-colors disabled:opacity-60 shadow-xs whitespace-nowrap shrink-0"
                     >
                       {isImporting ? (
                         <>

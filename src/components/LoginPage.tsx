@@ -2,15 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BadgeCheck,
   BookOpen,
+  Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Eye,
   EyeOff,
   Globe,
   KeyRound,
+  Landmark,
   Languages,
+  Loader2,
   Lock,
   Moon,
   Scale,
@@ -21,8 +26,10 @@ import {
   UserCheck,
 } from 'lucide-react';
 import {
+  GOVT_JURISDICTION_CIRCLES,
   REAL_IDENTITIES,
   validateCredentials,
+  validateGovtVerificationInput,
   type UserIdentity,
 } from '../shared/authTypes';
 import {
@@ -31,6 +38,7 @@ import {
 } from '../shared/i18n';
 import { getRoleSpec } from '../shared/rolePermissions';
 import type { UserRole } from '../shared/types';
+import { fetchApiJson } from '../utils/api';
 import { useLanguage } from '../utils/languageContext';
 import type { AppTheme } from '../utils/theme';
 import { DirectionOfUseModal } from './DirectionOfUseModal';
@@ -43,6 +51,7 @@ interface LoginPageProps {
 }
 
 type GatewayStep = 'language' | 'role';
+type AuthTab = 'credentials' | 'govt_sso';
 
 export function LoginPage({
   onLogin,
@@ -55,14 +64,30 @@ export function LoginPage({
   const [step, setStep] = useState<GatewayStep>('language');
   const [langQuery, setLangQuery] = useState('');
 
+  const [authTab, setAuthTab] = useState<AuthTab>(() =>
+    requestedRole === 'inspector' || requestedRole === 'maintainer' ? 'govt_sso' : 'credentials'
+  );
+  const [sandboxOpen, setSandboxOpen] = useState(false);
+
   const [loginInput, setLoginInput] = useState(() =>
     requestedRole ? REAL_IDENTITIES[requestedRole].demoLoginId : ''
   );
-  const [password, setPassword] = useState(() =>
-    requestedRole ? REAL_IDENTITIES[requestedRole].passwordHash : ''
-  );
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  // Government Officer Verification fields (Inspector / Admin)
+  const [govRole, setGovRole] = useState<'inspector' | 'maintainer'>(() =>
+    requestedRole === 'maintainer' ? 'maintainer' : 'inspector'
+  );
+  const [govChannel, setGovChannel] = useState<'gov_email' | 'parichay_sso'>('gov_email');
+  const [govFullName, setGovFullName] = useState('');
+  const [govEmail, setGovEmail] = useState('');
+  const [gazettedId, setGazettedId] = useState('');
+  const [jurisdictionCircle, setJurisdictionCircle] = useState<string>(
+    GOVT_JURISDICTION_CIRCLES[0]
+  );
+  const [isVerifyingGov, setIsVerifyingGov] = useState(false);
 
   const [modalRole, setModalRole] = useState<UserRole>(requestedRole || 'inspector');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -76,9 +101,12 @@ export function LoginPage({
     if (requestedRole) {
       const ident = REAL_IDENTITIES[requestedRole];
       setLoginInput(ident.demoLoginId);
-      setPassword(ident.passwordHash);
+      setPassword('');
       setModalRole(requestedRole);
       setAuthError(null);
+      if (requestedRole === 'inspector' || requestedRole === 'maintainer') {
+        setGovRole(requestedRole);
+      }
     }
   }, [requestedRole]);
 
@@ -100,10 +128,67 @@ export function LoginPage({
     onLogin(result.identity);
   }
 
-  function prefillCredentials(roleKey: UserRole) {
+  async function handleGovtVerificationSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+
+    const validation = validateGovtVerificationInput({
+      role: govRole,
+      fullName: govFullName,
+      officialEmail: govEmail,
+      authChannel: govChannel,
+      gazettedOfficerId: gazettedId,
+      jurisdictionCircle,
+    });
+
+    if (!validation.valid || !validation.identity) {
+      setAuthError(validation.error || 'Government verification failed.');
+      return;
+    }
+
+    setIsVerifyingGov(true);
+    try {
+      const { res, data } = await fetchApiJson<{
+        identity?: UserIdentity;
+        error?: string;
+      }>('/api/auth/gov-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: govRole,
+          fullName: govFullName.trim() || validation.identity.fullName,
+          officialEmail: govEmail.trim(),
+          authChannel: govChannel,
+          gazettedOfficerId: gazettedId.trim(),
+          jurisdictionCircle,
+        }),
+      });
+
+      if (!res.ok || !data.identity) {
+        throw new Error(data.error || 'Government officer verification service unavailable.');
+      }
+
+      onLogin(data.identity);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unable to complete government verification.'
+      );
+    } finally {
+      setIsVerifyingGov(false);
+    }
+  }
+
+  function prefillCredentials(roleKey: UserRole, includePassword = false) {
     const ident = REAL_IDENTITIES[roleKey];
+    setAuthTab('credentials');
     setLoginInput(ident.demoLoginId);
-    setPassword(ident.passwordHash);
+    setPassword(includePassword ? ident.passwordHash : '');
+    setAuthError(null);
+  }
+
+  function openGovtVerificationForRole(roleKey: 'inspector' | 'maintainer') {
+    setAuthTab('govt_sso');
+    setGovRole(roleKey);
     setAuthError(null);
   }
 
@@ -149,7 +234,7 @@ export function LoginPage({
               {t('govHeaderBanner')}
             </span>
           </div>
-          <div className="flex items-center gap-3 text-slate-300">
+          <div className="flex flex-wrap items-center gap-3 text-slate-300">
             <span dir="auto" className="hidden md:inline">
               {t('actSubtitle')}
             </span>
@@ -171,12 +256,12 @@ export function LoginPage({
               {theme === 'dark' ? (
                 <>
                   <Sun className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Light</span>
+                  <span dir="auto">{t('lightMode')}</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-3.5 h-3.5 text-sky-300" />
-                  <span>Dark</span>
+                  <span dir="auto">{t('darkMode')}</span>
                 </>
               )}
             </button>
@@ -232,8 +317,10 @@ export function LoginPage({
           >
             <div className="text-center max-w-3xl mx-auto space-y-3">
               <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-indigo-700 dark:text-indigo-300">
-                <Languages className="w-4 h-4" />
-                <span>22 Eighth Schedule Official Languages + English ({OFFICIAL_INDIAN_LANGUAGES.length} Languages)</span>
+                <Languages className="w-4 h-4 shrink-0" />
+                <span dir="auto">
+                  {t('eightScheduleSubtitle')} ({OFFICIAL_INDIAN_LANGUAGES.length})
+                </span>
               </div>
               <h1
                 id="language-gateway-heading"
@@ -359,7 +446,6 @@ export function LoginPage({
               </div>
             )}
 
-            {/* Bottom Proceed CTA for long scroll convenience */}
             <div className="flex justify-center pt-2">
               <button
                 type="button"
@@ -374,7 +460,7 @@ export function LoginPage({
             </div>
           </section>
         ) : (
-          /* STEP 2: ROLE SELECTION & CREDENTIAL SIGN-IN */
+          /* STEP 2: ROLE SELECTION & GOVERNMENT / CREDENTIAL SIGN-IN */
           <div data-testid="role-selection-step" className="space-y-8">
             {/* Chosen Language Banner + Return to Step 1 */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white/95 dark:bg-slate-900 border border-indigo-200 dark:border-slate-800 shadow-xs">
@@ -423,29 +509,68 @@ export function LoginPage({
               <div className="max-w-2xl mx-auto p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm text-indigo-950 dark:text-indigo-200 text-center font-medium">
                 Sign in required to open <span className="font-bold">{REAL_IDENTITIES[requestedRole].portalName}</span>{' '}
                 (<span className="font-mono">{REAL_IDENTITIES[requestedRole].dashboardPath}</span>).
-                Demo ID <span className="font-mono font-bold">{REAL_IDENTITIES[requestedRole].demoLoginId}</span> has been pre-filled below.
               </div>
             )}
 
-            {/* Primary Two-Column Layout: Sign-In Form + 4 Demo ID Cards */}
+            {/* Primary Two-Column Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column (5 cols): Credential Sign-In Form */}
+              {/* Left Column (5 cols): Credential Sign-In + Govt Verification + Collapsible Demo / Sandbox Drawer */}
               <section
                 aria-labelledby="signin-heading"
                 className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-sm space-y-5"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shrink-0">
-                    <KeyRound className="w-5 h-5" />
+                    {authTab === 'govt_sso' ? (
+                      <Landmark className="w-5 h-5" />
+                    ) : (
+                      <KeyRound className="w-5 h-5" />
+                    )}
                   </div>
                   <div>
                     <h2 id="signin-heading" dir="auto" className="text-lg font-bold text-slate-900 dark:text-white">
-                      {t('signInFormHeading')}
+                      {authTab === 'govt_sso' ? 'Government Officer Verification' : t('signInFormHeading')}
                     </h2>
                     <p dir="auto" className="text-xs text-slate-600 dark:text-slate-400">
-                      {t('signInFormSub')}
+                      {authTab === 'govt_sso'
+                        ? 'Inspector & Admin authentication via .gov.in email or Parichay SSO'
+                        : t('signInFormSub')}
                     </p>
                   </div>
+                </div>
+
+                {/* Auth Mode Switcher */}
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthTab('credentials');
+                      setAuthError(null);
+                    }}
+                    className={`py-2 px-3 rounded-lg transition-colors whitespace-nowrap ${
+                      authTab === 'credentials'
+                        ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Account Sign-In
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="govt-sso-tab-btn"
+                    onClick={() => {
+                      setAuthTab('govt_sso');
+                      setAuthError(null);
+                    }}
+                    className={`py-2 px-3 rounded-lg transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                      authTab === 'govt_sso'
+                        ? 'bg-gradient-to-r from-blue-700 to-indigo-700 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Landmark className="w-3.5 h-3.5" />
+                    <span>Govt / Parichay SSO</span>
+                  </button>
                 </div>
 
                 {authError && (
@@ -458,112 +583,311 @@ export function LoginPage({
                   </div>
                 )}
 
-                <form onSubmit={handleCredentialSubmit} className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="login-email"
-                      dir="auto"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
-                    >
-                      {t('loginIdLabel')}
-                    </label>
-                    <div className="relative">
-                      <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="login-email"
-                        type="text"
-                        required
-                        value={loginInput}
-                        onChange={(e) => setLoginInput(e.target.value)}
-                        placeholder="INSP-01, MSME-02, ADMIN-03, or PUBLIC-04"
-                        className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white dark:focus:bg-slate-900 transition-all"
-                      />
+                {authTab === 'credentials' ? (
+                  <form onSubmit={handleCredentialSubmit} className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor="login-email"
+                        dir="auto"
+                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                      >
+                        {t('loginIdLabel')}
+                      </label>
+                      <div className="relative">
+                        <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="login-email"
+                          type="text"
+                          required
+                          value={loginInput}
+                          onChange={(e) => setLoginInput(e.target.value)}
+                          placeholder="Enter Portal ID or Official Email"
+                          className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white dark:focus:bg-slate-900 transition-all"
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div>
-                    <label
-                      htmlFor="login-password"
-                      dir="auto"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                    <div>
+                      <label
+                        htmlFor="login-password"
+                        dir="auto"
+                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                      >
+                        {t('passwordLabel')}
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="login-password"
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Enter account password"
+                          className="w-full pl-10 pr-11 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white dark:focus:bg-slate-900 transition-all font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute right-3 top-1/2 -translate-y-1/2 rounded"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-3 px-4 text-sm font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
                     >
-                      {t('passwordLabel')}
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="login-password"
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter demo password"
-                        className="w-full pl-10 pr-11 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white dark:focus:bg-slate-900 transition-all font-mono"
-                      />
+                      <span dir="auto">{t('signInSubmitBtn')}</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </form>
+                ) : (
+                  <form
+                    onSubmit={handleGovtVerificationSubmit}
+                    data-testid="govt-verification-form"
+                    className="space-y-3.5"
+                  >
+                    <div className="grid grid-cols-2 gap-2 text-xs">
                       <button
                         type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute right-3 top-1/2 -translate-y-1/2 rounded"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setGovRole('inspector')}
+                        className={`py-2 px-3 rounded-xl border font-semibold transition-colors ${
+                          govRole === 'inspector'
+                            ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-600 text-blue-900 dark:text-blue-200'
+                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
                       >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        Inspector Portal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGovRole('maintainer')}
+                        className={`py-2 px-3 rounded-xl border font-semibold transition-colors ${
+                          govRole === 'maintainer'
+                            ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-600 text-amber-950 dark:text-amber-200'
+                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        Admin Directorate
                       </button>
                     </div>
-                  </div>
 
+                    <div>
+                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Verification Channel
+                      </span>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setGovChannel('gov_email')}
+                          className={`py-2 px-2.5 rounded-xl border font-semibold transition-colors ${
+                            govChannel === 'gov_email'
+                              ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-600 text-indigo-900 dark:text-indigo-200'
+                              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          Official .gov.in Email
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGovChannel('parichay_sso')}
+                          className={`py-2 px-2.5 rounded-xl border font-semibold transition-colors ${
+                            govChannel === 'parichay_sso'
+                              ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-600 text-indigo-900 dark:text-indigo-200'
+                              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          Parichay (MeriPehchaan)
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="gov-fullname"
+                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Officer Full Name
+                      </label>
+                      <input
+                        id="gov-fullname"
+                        type="text"
+                        required
+                        value={govFullName}
+                        onChange={(e) => setGovFullName(e.target.value)}
+                        placeholder={
+                          govRole === 'inspector' ? 'Inspector Rajesh Sharma' : 'Dr. Ananya Verma'
+                        }
+                        className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="gov-email"
+                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        {govChannel === 'parichay_sso'
+                          ? 'Parichay / Official Govt Email'
+                          : 'Official .gov.in / .nic.in Email'}
+                      </label>
+                      <input
+                        id="gov-email"
+                        type="email"
+                        required
+                        value={govEmail}
+                        onChange={(e) => setGovEmail(e.target.value)}
+                        placeholder={
+                          govRole === 'inspector'
+                            ? 'officer@metrology.gov.in'
+                            : 'director@consumeraffairs.nic.in'
+                        }
+                        className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="gov-gazetted-id"
+                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Gazetted Officer / Inspector ID
+                      </label>
+                      <input
+                        id="gov-gazetted-id"
+                        type="text"
+                        required
+                        value={gazettedId}
+                        onChange={(e) => setGazettedId(e.target.value)}
+                        placeholder={
+                          govRole === 'inspector' ? 'LMO-GOI-2024-8842' : 'DOCA-ND-DIR-049'
+                        }
+                        className="w-full px-3.5 py-2 text-sm font-mono bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="gov-jurisdiction"
+                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Assigned Jurisdiction / State Circle
+                      </label>
+                      <select
+                        id="gov-jurisdiction"
+                        value={jurisdictionCircle}
+                        onChange={(e) => setJurisdictionCircle(e.target.value)}
+                        className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                      >
+                        {GOVT_JURISDICTION_CIRCLES.map((circle) => (
+                          <option key={circle} value={circle}>
+                            {circle}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isVerifyingGov}
+                      data-testid="govt-verify-submit-btn"
+                      className="w-full py-3 px-4 text-sm font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      {isVerifyingGov ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Verifying Officer Gazette ID...</span>
+                        </>
+                      ) : (
+                        <>
+                          <BadgeCheck className="w-4 h-4" />
+                          <span>
+                            {govChannel === 'parichay_sso'
+                              ? 'Verify via Parichay SSO'
+                              : 'Verify Official Credentials'}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+
+                {/* Collapsible Demo / Sandbox Mode Drawer (Hidden by Default) */}
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
                   <button
-                    type="submit"
-                    className="w-full py-3 px-4 text-sm font-semibold text-white bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
+                    type="button"
+                    aria-expanded={sandboxOpen}
+                    data-testid="demo-sandbox-toggle"
+                    onClick={() => setSandboxOpen((v) => !v)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 transition-colors"
                   >
-                    <span dir="auto">{t('signInSubmitBtn')}</span>
-                    <ChevronRight className="w-4 h-4" />
+                    <span className="flex items-center gap-2">
+                      <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span>Demo / Sandbox Mode</span>
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-500 transition-transform ${
+                        sandboxOpen ? 'rotate-180' : ''
+                      }`}
+                    />
                   </button>
-                </form>
 
-                {/* Quick-Fill Summary Reference Table */}
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                  <div dir="auto" className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    {t('demoReferenceTitle')}
-                  </div>
-                  <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50/70 dark:bg-slate-950/60">
-                    {(Object.entries(REAL_IDENTITIES) as Array<[UserRole, UserIdentity]>).map(
-                      ([roleKey, ident]) => {
-                        return (
-                          <button
-                            key={roleKey}
-                            type="button"
-                            onClick={() => prefillCredentials(roleKey)}
-                            className="w-full px-3.5 py-2.5 text-left hover:bg-indigo-50/80 dark:hover:bg-slate-800/70 transition-colors flex items-center justify-between gap-3 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                <span dir="auto">{getLocalizedRoleLabel(roleKey)}</span>
-                                <span className="text-slate-400">·</span>
-                                <span className="font-mono text-indigo-700 dark:text-indigo-300">
-                                  {ident.demoLoginId}
-                                </span>
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                {ident.email}
-                              </div>
+                  {sandboxOpen && (
+                    <div
+                      data-testid="demo-sandbox-drawer"
+                      className="mt-3 space-y-2.5 animate-in fade-in duration-150"
+                    >
+                      <div dir="auto" className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                        {t('demoReferenceTitle')}
+                      </div>
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50/70 dark:bg-slate-950/60">
+                        {(Object.entries(REAL_IDENTITIES) as Array<[UserRole, UserIdentity]>).map(
+                          ([roleKey, ident]) => (
+                            <div
+                              key={roleKey}
+                              className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => prefillCredentials(roleKey, true)}
+                                className="min-w-0 flex-1 text-left hover:opacity-80"
+                              >
+                                <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                  <span dir="auto">{getLocalizedRoleLabel(roleKey)}</span>
+                                  <span className="text-slate-400">·</span>
+                                  <span className="font-mono text-indigo-700 dark:text-indigo-300">
+                                    {ident.demoLoginId}
+                                  </span>
+                                </div>
+                                <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  {ident.email}
+                                </div>
+                                <div className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
+                                  Pass: {ident.passwordHash}
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`demo-login-${roleKey}`}
+                                onClick={() => handleDemoLogin(ident)}
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold whitespace-nowrap shrink-0"
+                              >
+                                Launch
+                              </button>
                             </div>
-                            <div className="text-right shrink-0">
-                              <div className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                {ident.passwordHash}
-                              </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                                {ident.dashboardPath}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      }
-                    )}
-                  </div>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </section>
 
-              {/* Right Column (7 cols): 4 Isolated Role Portal Cards */}
+              {/* Right Column (7 cols): 4 Isolated Role Portal Cards (Zero Open Passwords) */}
               <section aria-labelledby="demo-portals-heading" className="lg:col-span-7 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                   <h2 id="demo-portals-heading" dir="auto" className="text-base font-bold text-slate-900 dark:text-white">
@@ -582,6 +906,7 @@ export function LoginPage({
                       const isInspector = roleKey === 'inspector';
                       const isMfg = roleKey === 'manufacturer';
                       const isMaintainer = roleKey === 'maintainer';
+                      const isGovRole = isInspector || isMaintainer;
                       const isRequested = requestedRole === roleKey;
 
                       const accentTint = isInspector
@@ -651,21 +976,21 @@ export function LoginPage({
 
                             <div className="p-2.5 rounded-xl bg-white/90 dark:bg-slate-950/75 border border-slate-200/80 dark:border-slate-800 text-xs font-mono space-y-1">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-slate-500 dark:text-slate-400">Login ID:</span>
-                                <span className="font-bold text-slate-900 dark:text-white select-all">
+                                <span className="text-slate-500 dark:text-slate-400">Portal ID:</span>
+                                <span className="font-bold text-slate-900 dark:text-white">
                                   {ident.demoLoginId}
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-slate-500 dark:text-slate-400">Email:</span>
-                                <span className="text-slate-700 dark:text-slate-300 truncate select-all">
+                                <span className="text-slate-700 dark:text-slate-300 truncate">
                                   {ident.email}
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-slate-500 dark:text-slate-400">Password:</span>
-                                <span className="font-semibold text-slate-800 dark:text-slate-200 select-all">
-                                  {ident.passwordHash}
+                                <span className="text-slate-500 dark:text-slate-400">Access:</span>
+                                <span className="text-indigo-700 dark:text-indigo-300 font-semibold">
+                                  {isGovRole ? '.gov.in / Parichay SSO' : 'Password / Sandbox'}
                                 </span>
                               </div>
                             </div>
@@ -680,23 +1005,34 @@ export function LoginPage({
                           </div>
 
                           <div className="p-4 bg-slate-50/90 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {isGovRole ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openGovtVerificationForRole(roleKey)}
+                                  className={`flex-1 py-2 px-3 text-xs sm:text-sm font-semibold text-white rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${buttonGradient}`}
+                                >
+                                  <Landmark className="w-3.5 h-3.5" />
+                                  <span>Verify Govt ID</span>
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDemoLogin(ident)}
+                                  className={`flex-1 py-2 px-3 text-xs sm:text-sm font-semibold text-white rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${buttonGradient}`}
+                                >
+                                  <span dir="auto">
+                                    {t('demoLoginPrefix')}: {localizedRole}
+                                  </span>
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                data-testid={`demo-login-${roleKey}`}
-                                onClick={() => handleDemoLogin(ident)}
-                                className={`flex-1 py-2 px-3 text-xs sm:text-sm font-semibold text-white rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${buttonGradient}`}
-                              >
-                                <span dir="auto">
-                                  {t('demoLoginPrefix')}: {localizedRole}
-                                </span>
-                                <ArrowRight className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => prefillCredentials(roleKey)}
+                                onClick={() => prefillCredentials(roleKey, false)}
                                 className="py-2 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                                title={`Fill ${ident.demoLoginId} credentials into the login form`}
+                                title={`Select ${ident.demoLoginId} in the login form`}
                               >
                                 <span dir="auto">{t('fillIdBtn')}</span>
                               </button>
@@ -764,7 +1100,7 @@ export function LoginPage({
                     <span>{t('roleAdmin')} ({REAL_IDENTITIES.maintainer.demoLoginId})</span>
                   </div>
                   <p className="leading-relaxed">
-                    Executive standards console for pan-India surveillance, rule authoring &amp; publishing, and audit retention.
+                    Executive standards console for pan-India surveillance, rule authoring &amp; publishing, and officer verification.
                   </p>
                 </div>
 
@@ -774,7 +1110,7 @@ export function LoginPage({
                     <span>{t('rolePublic')} ({REAL_IDENTITIES.public.demoLoginId})</span>
                   </div>
                   <p className="leading-relaxed">
-                    Citizen transparency portal for read-only compliance report inspection and geo-tagged violation complaints.
+                    Citizen transparency portal for quick package scans, report inspection, and private grievance tracking.
                   </p>
                 </div>
               </div>

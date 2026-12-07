@@ -1,10 +1,15 @@
 import { jsPDF } from 'jspdf';
+import { aggregateOverallStatus } from '../shared/complianceEngine';
 import { getEnrichedAnalysisInsights } from '../shared/productIntelligence';
 import { CATEGORY_LABELS } from '../shared/rules';
-import type { AnalysisRecord } from '../shared/types';
+import type { AnalysisRecord, EnforcementActionRecord } from '../shared/types';
 
 export function downloadCompliancePdf(analysis: AnalysisRecord): void {
   const insights = getEnrichedAnalysisInsights(analysis);
+  const effectiveCounts =
+    analysis.ruleResults.length > 0
+      ? aggregateOverallStatus(analysis.ruleResults).summaryCounts
+      : analysis.summaryCounts;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -66,13 +71,17 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
   const summaryLines = [
     `Product Name: ${analysis.productContext.productNameHint || 'Not specified'}`,
     `Category: ${CATEGORY_LABELS[analysis.productContext.category]}  |  Origin: ${analysis.productContext.origin.toUpperCase()}  |  Submitted Sides: ${analysis.images.length}`,
-    `Overall Screening Status: ${analysis.overallStatus}  (Pass: ${analysis.summaryCounts.pass} · Fail: ${analysis.summaryCounts.fail} · Warning: ${analysis.summaryCounts.warning} · Unverified: ${analysis.summaryCounts.unverified})`,
+    `Overall Screening Status: ${analysis.overallStatus}  (Pass: ${effectiveCounts.pass} · Fail: ${effectiveCounts.fail} · Warning: ${effectiveCounts.warning} · Unverified: ${effectiveCounts.unverified})`,
     `Nutrition / Health Score: ${
       insights.nutritionProfile.available
         ? `${insights.nutritionProfile.healthScore}/100 (Nutri-Score ${insights.nutritionProfile.nutriGrade}, Energy ${insights.nutritionProfile.caloriesKcal ?? 'N/A'} kcal, Sugar ${insights.nutritionProfile.sugarG ?? 'N/A'}g, Sodium ${insights.nutritionProfile.sodiumMg ?? 'N/A'}mg)`
-        : 'Non-food product'
+        : 'N/A — Non-Food Commodity'
     }`,
-    `FSSAI Originality: ${insights.fssaiVerification.authorityNote}`,
+    `FSSAI Originality: ${
+      insights.fssaiVerification.applicable === false
+        ? 'N/A — Non-Food Commodity'
+        : insights.fssaiVerification.authorityNote
+    }`,
     `Text Size (LMPC Rule 8): ${insights.textLegibility.note}`,
     `Company Standard Match: ${insights.companyStandardMatch.summary}`,
   ];
@@ -165,8 +174,203 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
   doc.save(`LabelSure-Report-${analysis.analysisId}.pdf`);
 }
 
+export function downloadVendorCertificatePdf(analysis: AnalysisRecord): void {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 44;
+  const maxWidth = pageWidth - margin * 2;
+  const certId = `VEND-CERT-${analysis.analysisId.replace(/^ANA-/, '')}`;
+
+  // Emerald header
+  doc.setFillColor(6, 78, 59);
+  doc.rect(0, 0, pageWidth, 82, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.text('MSME Pre-Market Vendor Compliance Certificate', margin, 36);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.text(
+    `Certificate No: ${certId}  |  Screening ID: ${analysis.analysisId}  |  Rule-Set: ${analysis.ruleSetVersionId}`,
+    margin,
+    56
+  );
+
+  let y = 112;
+  doc.setDrawColor(16, 185, 129);
+  doc.setFillColor(236, 253, 245);
+  doc.rect(margin, y, maxWidth, 72, 'FD');
+  doc.setTextColor(6, 78, 59);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('ATTESTATION OF PRE-MARKET ARTWORK READINESS (PASS)', margin + 14, y + 24);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.text(
+    `All ${analysis.ruleResults.length} evaluated statutory declarations under the Legal Metrology (Packaged Commodities) Rules, 2011 passed automated pre-market screening for commercial distributor onboarding.`,
+    margin + 14,
+    y + 42,
+    { maxWidth: maxWidth - 28 }
+  );
+
+  y += 96;
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('Certified SKU & Packaging Declarations', margin, y);
+  y += 18;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  const details = [
+    `Commodity Name: ${analysis.productContext.productNameHint || 'Packaged Commodity'}`,
+    `Category: ${CATEGORY_LABELS[analysis.productContext.category]}`,
+    `Origin: ${analysis.productContext.origin.toUpperCase()}`,
+    `Inspection Date: ${new Date(analysis.createdAt).toLocaleString()}`,
+    `QR Cross-Verification: ${analysis.qrVerification.available ? `${analysis.qrVerification.source} Verified` : 'Physical Print Audited'}`,
+  ];
+  for (const row of details) {
+    doc.text(`• ${row}`, margin, y);
+    y += 18;
+  }
+
+  y += 10;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.text('Extracted Mandatory Declarations', margin, y);
+  y += 16;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  for (const field of analysis.extractedFields) {
+    if (!field.rawValue) continue;
+    const lines = doc.splitTextToSize(`${field.label}: ${field.rawValue}`, maxWidth);
+    doc.text(lines, margin, y);
+    y += lines.length * 13 + 3;
+  }
+
+  y += 20;
+  doc.setDrawColor(203, 213, 225);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 16;
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'Generated by LabelSure MSME QA Studio for B2B vendor & retail marketplace onboarding. Retain alongside print cylinder proofs.',
+    margin,
+    y,
+    { maxWidth }
+  );
+
+  doc.save(`LabelSure-Vendor-Certificate-${analysis.analysisId}.pdf`);
+}
+
+export function downloadEnforcementNoticePdf(
+  analysis: AnalysisRecord,
+  action: EnforcementActionRecord
+): void {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 42;
+  const maxWidth = pageWidth - margin * 2;
+
+  const titleMap: Record<EnforcementActionRecord['actionType'], string> = {
+    show_cause_notice: 'LEGAL METROLOGY SHOW-CAUSE NOTICE',
+    seizure_memo: 'PRE-PACKAGED COMMODITY SEIZURE MEMO',
+    compounding_order: 'STATUTORY COMPOUNDING ORDER',
+  };
+
+  doc.setFillColor(127, 29, 29);
+  doc.rect(0, 0, pageWidth, 78, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text(titleMap[action.actionType], margin, 32);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.text(
+    `Instrument ID: ${action.actionId}  |  Statutory Authority: ${action.statutorySection}  |  Analysis: ${analysis.analysisId}`,
+    margin,
+    54
+  );
+
+  let y = 104;
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('Premises & Issuing Officer Details', margin, y);
+  y += 18;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  const lines = [
+    `Retailer / Premises: ${action.retailerName}`,
+    `Premises GSTIN: ${action.retailerGstin || 'Not Provided'}`,
+    `Premises Address: ${action.premisesAddress}`,
+    `Geo-Coordinates & Timestamp: ${
+      action.lat !== null && action.lng !== null
+        ? `${action.lat.toFixed(4)}°N, ${action.lng.toFixed(4)}°E (${action.locationLabel})`
+        : action.locationLabel || 'Recorded on file'
+    }  |  ${new Date(action.issuedAt).toLocaleString()}`,
+    `Issuing Officer: ${action.officerName} (Gazette / Inspector ID: ${action.officerId})`,
+    `Jurisdiction Circle: ${action.jurisdiction}`,
+    `Commodity Inspected: ${analysis.productContext.productNameHint || analysis.analysisId} (${CATEGORY_LABELS[analysis.productContext.category]})`,
+  ];
+  if (action.seizedQuantity) {
+    lines.push(`Seized / Detained Stock: ${action.seizedQuantity}`);
+  }
+  if (action.compoundingFeeInr !== null && action.compoundingFeeInr !== undefined) {
+    lines.push(`Compounding Sum Assessed: INR ${action.compoundingFeeInr.toFixed(2)}`);
+  }
+
+  for (const l of lines) {
+    const wrapped = doc.splitTextToSize(l, maxWidth);
+    doc.text(wrapped, margin, y);
+    y += wrapped.length * 14 + 2;
+  }
+
+  y += 12;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('Contravention Summary & Statutory Remarks', margin, y);
+  y += 16;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  const remarksSplit = doc.splitTextToSize(action.notes, maxWidth);
+  doc.text(remarksSplit, margin, y);
+  y += remarksSplit.length * 14 + 14;
+
+  const flagged = analysis.ruleResults.filter((r) => {
+    const eff = r.humanReview ? r.humanReview.decision : r.status;
+    return eff === 'FAIL' || eff === 'UNVERIFIED';
+  });
+  if (flagged.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.text('Cited Statutory Breaches:', margin, y);
+    y += 14;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    for (const r of flagged) {
+      const ruleText = doc.splitTextToSize(
+        `• [${r.ruleId}] ${r.legalReference}: ${r.detected}`,
+        maxWidth
+      );
+      doc.text(ruleText, margin, y);
+      y += ruleText.length * 13 + 3;
+    }
+  }
+
+  doc.save(`LabelSure-${action.actionType}-${action.actionId}.pdf`);
+}
+
 export function downloadJsonReport(analysis: AnalysisRecord): void {
   const insights = getEnrichedAnalysisInsights(analysis);
+  const effectiveCounts =
+    analysis.ruleResults.length > 0
+      ? aggregateOverallStatus(analysis.ruleResults).summaryCounts
+      : analysis.summaryCounts;
+
   const exportPayload = {
     schema: 'labelsure-compliance-report-v1',
     disclaimer:
@@ -176,7 +380,7 @@ export function downloadJsonReport(analysis: AnalysisRecord): void {
     ruleSetVersionId: analysis.ruleSetVersionId,
     productContext: analysis.productContext,
     overallStatus: analysis.overallStatus,
-    summaryCounts: analysis.summaryCounts,
+    summaryCounts: effectiveCounts,
     nutritionProfile: insights.nutritionProfile,
     fssaiVerification: insights.fssaiVerification,
     textLegibility: insights.textLegibility,
@@ -185,6 +389,7 @@ export function downloadJsonReport(analysis: AnalysisRecord): void {
     extractedFields: analysis.extractedFields,
     ruleResults: analysis.ruleResults,
     qrVerification: analysis.qrVerification,
+    enforcementActions: analysis.enforcementActions ?? [],
   };
 
   const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {

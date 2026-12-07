@@ -204,3 +204,24 @@ test('parseDuckDbCsv correctly converts DuckDB export into DatasetProducts', () 
   assert.ok(ferrero);
   assert.equal(ferrero.origin, 'imported');
 });
+
+test('mapOffCategory accurately classifies Perly as packaged_food and Eno fruit salt / Iodex as pharma_otc', () => {
+  assert.equal(
+    mapOffCategory(['en:yogurts'], 'Dairy yogurt snack (Perly)', 'beauty.parquet', 'domestic'),
+    'packaged_food'
+  );
+  assert.equal(
+    mapOffCategory(
+      ['en:antacids'],
+      'Effervescent antacid fruit salt (Eno)',
+      'beauty.parquet',
+      'domestic'
+    ),
+    'pharma_otc'
+  );
+  assert.equal(
+    mapOffCategory([], 'Pain relief balm (Iodex)', 'beauty.parquet', 'domestic'),
+    'pharma_otc'
+  );
+});
+

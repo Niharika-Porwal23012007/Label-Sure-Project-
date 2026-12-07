@@ -5,6 +5,7 @@ export type ProductCategory =
   | 'beverages'
   | 'cosmetics'
   | 'household_goods'
+  | 'pharma_otc'
   | 'imported_goods';
 
 export type PackageOrigin = 'domestic' | 'imported';
@@ -154,11 +155,17 @@ export interface NutritionProfile {
 }
 
 export interface FssaiLicenseCheck {
+  applicable?: boolean;
   licenseNumber: string | null;
   digitCount: number;
   isValidFormat: boolean;
   isOriginalPattern: boolean;
-  licenseTier: 'Central License' | 'State License' | 'Basic Registration' | 'Invalid / Unverified';
+  licenseTier:
+    | 'Central License'
+    | 'State License'
+    | 'Basic Registration'
+    | 'Invalid / Unverified'
+    | 'Not Applicable (Non-Food)';
   stateCode: string | null;
   authorityNote: string;
   placementStatus: 'DEDICATED_FIELD' | 'MISPLACED_IN_INGREDIENTS' | 'MISSING';
@@ -167,6 +174,7 @@ export interface FssaiLicenseCheck {
 export interface TextLegibilityCheck {
   estimatedFontHeightMm: number;
   requiredMinFontMm: number;
+  pdpSlabLabel?: string;
   passesLmpcRule8: boolean;
   boldProductTitleDetected: boolean;
   note: string;
@@ -238,6 +246,45 @@ export interface SummaryCounts {
   total: number;
 }
 
+export type EnforcementActionType =
+  | 'show_cause_notice'
+  | 'seizure_memo'
+  | 'compounding_order';
+
+export interface EnforcementActionRecord {
+  actionId: string;
+  actionType: EnforcementActionType;
+  issuedAt: string;
+  officerId: string;
+  officerName: string;
+  jurisdiction: string;
+  retailerName: string;
+  retailerGstin: string;
+  premisesAddress: string;
+  locationLabel: string;
+  lat: number | null;
+  lng: number | null;
+  statutorySection: string;
+  compoundingFeeInr?: number | null;
+  seizedQuantity?: string | null;
+  notes: string;
+}
+
+export interface InspectorVerificationRecord {
+  verificationId: string;
+  submittedAt: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  role: 'inspector' | 'maintainer';
+  fullName: string;
+  officialEmail: string;
+  authChannel: 'gov_email' | 'parichay_sso';
+  gazettedOfficerId: string;
+  jurisdictionCircle: string;
+  status: 'pending' | 'approved' | 'revoked';
+  reviewNote: string | null;
+}
+
 export interface AnalysisRecord {
   analysisId: string;
   createdAt: string;
@@ -258,6 +305,7 @@ export interface AnalysisRecord {
   textLegibility?: TextLegibilityCheck;
   companyStandardMatch?: CompanyStandardMatch;
   publicNotices?: PublicNotice[];
+  enforcementActions?: EnforcementActionRecord[];
 }
 
 export interface AuditEvent {
@@ -309,6 +357,7 @@ export interface ConsumerComplaint {
   reporterContact: string;
   assignedOfficer: string;
   resolutionNote: string | null;
+  submitterToken?: string;
   govtPortalName?: string;
   govtPortalRef?: string;
   forwardedToGovtAt?: string;

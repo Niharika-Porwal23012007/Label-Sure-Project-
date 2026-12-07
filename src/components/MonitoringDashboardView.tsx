@@ -27,7 +27,6 @@ import { GeoViolationHeatmap } from './GeoViolationHeatmap';
 
 interface MonitoringDashboardViewProps {
   role: UserRole;
-  mapsApiKey: string;
   analyses: AnalysisRecord[];
   complaints: ConsumerComplaint[];
   notifications: SmartNotification[];
@@ -42,7 +41,6 @@ type NotificationFilter = 'all' | 'unread' | 'critical' | 'hotspot_spike' | 'con
 
 export function MonitoringDashboardView({
   role,
-  mapsApiKey,
   analyses,
   complaints,
   notifications,
@@ -116,9 +114,11 @@ export function MonitoringDashboardView({
       {/* 5-Column Admin KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
         <div className="bg-gradient-to-br from-blue-50 to-indigo-50/70 dark:from-blue-950/45 dark:to-slate-900 border border-blue-200 dark:border-blue-900/70 rounded-2xl p-5 shadow-xs">
-          <span className="text-sm font-medium text-blue-900 dark:text-blue-200">Screenings</span>
+          <span className="text-sm font-medium text-blue-900 dark:text-blue-200">
+            Compliance Reports
+          </span>
           <div className="mt-1.5 text-3xl font-bold font-mono tabular-nums text-blue-900 dark:text-blue-100">
-            {metrics.totalAnalyses}
+            {analyses.length}
           </div>
           <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums">
             {metrics.compliantCount} pass · {metrics.violationCount} fail
@@ -235,7 +235,6 @@ export function MonitoringDashboardView({
           </div>
 
           <GeoViolationHeatmap
-            apiKey={mapsApiKey}
             hotspots={hotspots}
             selectedRegionKey={selectedRegionKey}
             onSelectRegion={setSelectedRegionKey}
@@ -420,7 +419,7 @@ export function MonitoringDashboardView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1 p-1 bg-indigo-100/70 dark:bg-slate-800 rounded-xl overflow-x-auto">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-indigo-100/70 dark:bg-slate-800 rounded-xl">
               {(
                 [
                   ['all', 'All'],

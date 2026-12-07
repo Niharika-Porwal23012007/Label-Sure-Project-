@@ -5,12 +5,14 @@ import type {
   AnalysisRecord,
   AuditEvent,
   ConsumerComplaint,
+  InspectorVerificationRecord,
   RuleSetVersion,
   SmartNotification,
 } from '../shared/types';
 import {
   SEED_COMPLAINTS,
   SEED_GEO_ANALYSES,
+  SEED_INSPECTOR_VERIFICATIONS,
   SEED_NOTIFICATIONS,
 } from './seedMonitoring';
 
@@ -20,6 +22,7 @@ export interface StoreData {
   auditEvents: AuditEvent[];
   complaints: ConsumerComplaint[];
   notifications: SmartNotification[];
+  inspectorVerifications: InspectorVerificationRecord[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -43,6 +46,7 @@ function createInitialStore(): StoreData {
     ],
     complaints: structuredClone(SEED_COMPLAINTS),
     notifications: structuredClone(SEED_NOTIFICATIONS),
+    inspectorVerifications: structuredClone(SEED_INSPECTOR_VERIFICATIONS),
   };
 }
 
@@ -70,6 +74,23 @@ export function readStore(): StoreData {
     } else if (!parsed.analyses.some((a) => Boolean(a.productContext?.location))) {
       parsed.analyses = [...parsed.analyses, ...structuredClone(SEED_GEO_ANALYSES)];
       migrated = true;
+    } else {
+      const seedById = new Map(SEED_GEO_ANALYSES.map((s) => [s.analysisId, s]));
+      parsed.analyses = parsed.analyses.map((existing) => {
+        const freshSeed = seedById.get(existing.analysisId);
+        if (
+          freshSeed &&
+          (existing.ruleResults.length !== existing.summaryCounts?.total ||
+            existing.extractedFields.length === 0)
+        ) {
+          migrated = true;
+          return {
+            ...structuredClone(freshSeed),
+            enforcementActions: existing.enforcementActions,
+          };
+        }
+        return existing;
+      });
     }
     if (!parsed.auditEvents) {
       parsed.auditEvents = [];
@@ -81,6 +102,10 @@ export function readStore(): StoreData {
     }
     if (!parsed.notifications) {
       parsed.notifications = structuredClone(SEED_NOTIFICATIONS);
+      migrated = true;
+    }
+    if (!parsed.inspectorVerifications) {
+      parsed.inspectorVerifications = structuredClone(SEED_INSPECTOR_VERIFICATIONS);
       migrated = true;
     }
 

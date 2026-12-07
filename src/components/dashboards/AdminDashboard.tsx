@@ -8,6 +8,8 @@ import {
   MapPinned,
   MessageSquareWarning,
   ShieldCheck,
+  UserCheck,
+  UserX,
 } from 'lucide-react';
 import type { UserIdentity } from '../../shared/authTypes';
 import { computeAdminMetrics } from '../../shared/monitoringEngine';
@@ -16,9 +18,11 @@ import type {
   AnalysisRecord,
   AuditEvent,
   ConsumerComplaint,
+  InspectorVerificationRecord,
   RuleSetVersion,
   SmartNotification,
 } from '../../shared/types';
+import { fetchApiJson } from '../../utils/api';
 import type { AppTheme } from '../../utils/theme';
 import { useLanguage } from '../../utils/languageContext';
 import {
@@ -41,11 +45,11 @@ interface AdminDashboardProps {
   onToggleTheme: () => void;
   onLogout: () => void;
   activeVersionId: string;
-  mapsApiKey: string;
   analyses: AnalysisRecord[];
   isLoadingHistory: boolean;
   complaints: ConsumerComplaint[];
   notifications: SmartNotification[];
+  verifications: InspectorVerificationRecord[];
   ruleSetVersions: RuleSetVersion[];
   auditEvents: AuditEvent[];
   selectedAnalysis: AnalysisRecord | null;
@@ -54,6 +58,7 @@ interface AdminDashboardProps {
   onDeleteAnalysis: (analysisId: string) => void;
   onMarkNotificationRead: (notificationId: string) => Promise<void>;
   onMarkAllNotificationsRead: () => Promise<void>;
+  onVerificationsUpdated: (verifications: InspectorVerificationRecord[]) => void;
   onComplaintCreated: (complaint: ConsumerComplaint) => void;
   onComplaintUpdated: (complaint: ConsumerComplaint) => void;
   onRulesUpdated: (versions: RuleSetVersion[], events: AuditEvent[]) => void;
@@ -65,11 +70,11 @@ export function AdminDashboard({
   onToggleTheme,
   onLogout,
   activeVersionId,
-  mapsApiKey,
   analyses,
   isLoadingHistory,
   complaints,
   notifications,
+  verifications,
   ruleSetVersions,
   auditEvents,
   selectedAnalysis,
@@ -78,6 +83,7 @@ export function AdminDashboard({
   onDeleteAnalysis,
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
+  onVerificationsUpdated,
   onComplaintCreated,
   onComplaintUpdated,
   onRulesUpdated,
@@ -85,18 +91,48 @@ export function AdminDashboard({
   const [activeView, setActiveView] = useState<AdminViewTab>('overview');
   const [complaintPrefill, setComplaintPrefill] = useState<ComplaintPrefill | null>(null);
   const [highlightedComplaintId, setHighlightedComplaintId] = useState<string | null>(null);
+  const [updatingVerId, setUpdatingVerId] = useState<string | null>(null);
+  const [verError, setVerError] = useState<string | null>(null);
   const { t } = useLanguage();
 
   const roleSpec = getRoleSpec('maintainer');
+  const isHydrating = isLoadingHistory && analyses.length === 0;
   const unreadAlertsCount = notifications.filter((n) => !n.read).length;
   const openComplaintsCount = complaints.filter(
     (c) => c.status === 'submitted' || c.status === 'under_review' || c.status === 'escalated'
   ).length;
+  const pendingVerificationsCount = verifications.filter((v) => v.status === 'pending').length;
 
   const metrics = useMemo(
     () => computeAdminMetrics(analyses, complaints, notifications),
     [analyses, complaints, notifications]
   );
+
+  async function handleVerificationDecision(
+    verificationId: string,
+    status: 'approved' | 'revoked'
+  ) {
+    setUpdatingVerId(verificationId);
+    setVerError(null);
+    try {
+      const { res, data } = await fetchApiJson<{
+        verifications?: InspectorVerificationRecord[];
+        error?: string;
+      }>(`/api/admin/verifications/${verificationId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok || !data.verifications) {
+        throw new Error(data.error || 'Failed to update verification status.');
+      }
+      onVerificationsUpdated(data.verifications);
+    } catch (err) {
+      setVerError(err instanceof Error ? err.message : 'Unable to update officer verification.');
+    } finally {
+      setUpdatingVerId(null);
+    }
+  }
 
   function navigateTo(view: AdminViewTab) {
     setActiveView(view);
@@ -142,13 +178,13 @@ export function AdminDashboard({
       id: 'history',
       label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400" />,
-      badge: analyses.length,
+      badge: isHydrating ? '…' : analyses.length,
     },
     {
       id: 'complaints',
       label: t('navComplaints'),
       icon: <MessageSquareWarning className="w-5 h-5 shrink-0 text-orange-600 dark:text-orange-400" />,
-      badge: openComplaintsCount,
+      badge: isHydrating ? '…' : openComplaintsCount,
     },
     {
       id: 'rules',
@@ -223,7 +259,7 @@ export function AdminDashboard({
                 National Screenings
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-blue-700 dark:text-blue-400">
-                {metrics.totalAnalyses}
+                {isHydrating ? '…' : metrics.totalAnalyses}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Across all state circles
@@ -235,10 +271,13 @@ export function AdminDashboard({
                 National Pass Rate
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                {metrics.totalAnalyses > 0
-                  ? Math.round((metrics.compliantCount / metrics.totalAnalyses) * 100)
-                  : 0}
-                %
+                {isHydrating
+                  ? '…'
+                  : `${
+                      metrics.totalAnalyses > 0
+                        ? Math.round((metrics.compliantCount / metrics.totalAnalyses) * 100)
+                        : 0
+                    }%`}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 {metrics.violationCount} violation flags
@@ -262,7 +301,7 @@ export function AdminDashboard({
                 Open Citizen Tickets
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">
-                {openComplaintsCount}
+                {isHydrating ? '…' : openComplaintsCount}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 {metrics.totalComplaints} total complaints logged
@@ -370,6 +409,99 @@ export function AdminDashboard({
             </section>
           </div>
 
+          {/* User & Inspector Gazette Verification Queue */}
+          <section
+            data-testid="inspector-verification-queue"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <UserCheck className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    User &amp; Inspector Gazette Verification Queue
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Approve or revoke .gov.in / Parichay (MeriPehchaan) officer Gazette IDs and state circle jurisdictions
+                  </p>
+                </div>
+              </div>
+              <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                {pendingVerificationsCount} Pending Review
+              </span>
+            </div>
+
+            {verError && (
+              <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-400">
+                {verError}
+              </p>
+            )}
+
+            {verifications.length === 0 ? (
+              <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
+                No officer verification requests submitted yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                {verifications.map((ver) => (
+                  <div
+                    key={ver.verificationId}
+                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-sm text-slate-900 dark:text-white">
+                          {ver.fullName}
+                        </span>
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+                          {ver.gazettedOfficerId}
+                        </span>
+                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {ver.authChannel === 'parichay_sso' ? 'Parichay SSO' : '.gov.in Email'}
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] font-extrabold px-2 py-0.5 rounded uppercase ${
+                            ver.status === 'approved'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : ver.status === 'revoked'
+                                ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                          }`}
+                        >
+                          {ver.status}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400">
+                        {ver.officialEmail} · {ver.jurisdictionCircle}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={updatingVerId === ver.verificationId || ver.status === 'approved'}
+                        onClick={() => handleVerificationDecision(ver.verificationId, 'approved')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-600 disabled:opacity-45 rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>Approve</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingVerId === ver.verificationId || ver.status === 'revoked'}
+                        onClick={() => handleVerificationDecision(ver.verificationId, 'revoked')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-950/60 hover:bg-red-200 dark:hover:bg-red-900/70 disabled:opacity-45 rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <UserX className="w-3.5 h-3.5" />
+                        <span>Revoke</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           <FeatureShowcase
             role="maintainer"
             onSelectFeature={(action) => {
@@ -383,7 +515,6 @@ export function AdminDashboard({
       ) : activeView === 'monitoring' ? (
         <MonitoringDashboardView
           role="maintainer"
-          mapsApiKey={mapsApiKey}
           analyses={analyses}
           complaints={complaints}
           notifications={notifications}

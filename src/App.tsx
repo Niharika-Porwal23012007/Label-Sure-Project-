@@ -22,6 +22,7 @@ import type {
   AnalysisRecord,
   AuditEvent,
   ConsumerComplaint,
+  InspectorVerificationRecord,
   RuleSetVersion,
   SmartNotification,
   UserRole,
@@ -57,28 +58,18 @@ export default function App() {
     return stored;
   });
 
-  const [mapsApiKey, setMapsApiKey] = useState<string>(
-    (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || ''
-  );
-  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
-
   const [analyses, setAnalyses] = useState<AnalysisRecord[]>([]);
   const [selectedAnalysis, setSelectedAnalysis] = useState<AnalysisRecord | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
 
   const [complaints, setComplaints] = useState<ConsumerComplaint[]>([]);
   const [notifications, setNotifications] = useState<SmartNotification[]>([]);
+  const [verifications, setVerifications] = useState<InspectorVerificationRecord[]>([]);
 
   const [ruleSetVersions, setRuleSetVersions] = useState<RuleSetVersion[]>(
     INITIAL_RULE_SET_VERSIONS
   );
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-
-  useEffect(() => {
-    const handler = () => setGmpQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handler);
-    return () => window.removeEventListener('gmp-quota-exceeded', handler);
-  }, []);
 
   // Keep URL aligned with authentication state and isolated role portal path
   useEffect(() => {
@@ -126,11 +117,11 @@ export default function App() {
     setIsLoadingHistory(true);
     try {
       const canMonitor = canRolePerform(role, 'view_monitoring');
+      const isAdmin = role === 'maintainer';
       const reqHeaders = { 'X-User-Role': role };
 
-      const [configRes, analysesRes, rulesRes, complaintsRes, notificationsRes] =
-        await Promise.all([
-          fetchApiJson<{ mapsApiKey?: string }>('/api/config', { headers: reqHeaders }),
+      const [analysesRes, rulesRes, complaintsRes, notificationsRes, verificationsRes] =
+        await Promise.allSettled([
           fetchApiJson<{ analyses: AnalysisRecord[] }>('/api/analyses', { headers: reqHeaders }),
           fetchApiJson<{ ruleSetVersions: RuleSetVersion[]; auditEvents: AuditEvent[] }>(
             '/api/rules',
@@ -144,27 +135,43 @@ export default function App() {
                 headers: reqHeaders,
               })
             : Promise.resolve(null),
+          isAdmin
+            ? fetchApiJson<{ verifications: InspectorVerificationRecord[] }>(
+                '/api/admin/verifications',
+                { headers: reqHeaders }
+              )
+            : Promise.resolve(null),
         ]);
 
-      if (configRes.res.ok && configRes.data.mapsApiKey) {
-        setMapsApiKey(configRes.data.mapsApiKey);
+      if (analysesRes.status === 'fulfilled' && analysesRes.value.res.ok) {
+        setAnalyses(filterAnalysesForRole(analysesRes.value.data.analyses ?? [], role));
       }
-      if (analysesRes.res.ok) {
-        setAnalyses(filterAnalysesForRole(analysesRes.data.analyses ?? [], role));
-      }
-      if (rulesRes.res.ok) {
-        if (rulesRes.data.ruleSetVersions?.length > 0) {
-          setRuleSetVersions(rulesRes.data.ruleSetVersions);
+      if (rulesRes.status === 'fulfilled' && rulesRes.value.res.ok) {
+        if (rulesRes.value.data.ruleSetVersions?.length > 0) {
+          setRuleSetVersions(rulesRes.value.data.ruleSetVersions);
         }
-        setAuditEvents(rulesRes.data.auditEvents ?? []);
+        setAuditEvents(rulesRes.value.data.auditEvents ?? []);
       }
-      if (complaintsRes.res.ok) {
-        setComplaints(complaintsRes.data.complaints ?? []);
+      if (complaintsRes.status === 'fulfilled' && complaintsRes.value.res.ok) {
+        setComplaints(complaintsRes.value.data.complaints ?? []);
       }
-      if (notificationsRes && notificationsRes.res.ok) {
-        setNotifications(notificationsRes.data.notifications ?? []);
+      if (
+        notificationsRes.status === 'fulfilled' &&
+        notificationsRes.value &&
+        notificationsRes.value.res.ok
+      ) {
+        setNotifications(notificationsRes.value.data.notifications ?? []);
       } else if (!canMonitor) {
         setNotifications([]);
+      }
+      if (
+        verificationsRes.status === 'fulfilled' &&
+        verificationsRes.value &&
+        verificationsRes.value.res.ok
+      ) {
+        setVerifications(verificationsRes.value.data.verifications ?? []);
+      } else if (!isAdmin) {
+        setVerifications([]);
       }
     } catch {
       // Keep defaults on transient network issue
@@ -182,6 +189,7 @@ export default function App() {
 
   function handleLogin(identity: UserIdentity) {
     setApiClientRole(identity.role);
+    setIsLoadingHistory(true);
     setCurrentIdentity(identity);
     setRequestedRole(null);
     setSelectedAnalysis(null);
@@ -199,6 +207,7 @@ export default function App() {
     setAnalyses([]);
     setComplaints([]);
     setNotifications([]);
+    setVerifications([]);
     syncUrlPath(LOGIN_PATH);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -279,23 +288,6 @@ export default function App() {
 
   return (
     <>
-      {gmpQuotaExceeded && (
-        <div className="bg-amber-50 dark:bg-amber-950/90 border-b border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 dark:text-amber-100 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
-          </span>
-        </div>
-      )}
-
       {currentIdentity.role === 'inspector' ? (
         <InspectorDashboard
           identity={currentIdentity}
@@ -303,7 +295,6 @@ export default function App() {
           onToggleTheme={toggleTheme}
           onLogout={handleLogout}
           activeVersionId={activeVersionId}
-          mapsApiKey={mapsApiKey}
           analyses={analyses}
           isLoadingHistory={isLoadingHistory}
           complaints={complaints}
@@ -348,11 +339,11 @@ export default function App() {
           onToggleTheme={toggleTheme}
           onLogout={handleLogout}
           activeVersionId={activeVersionId}
-          mapsApiKey={mapsApiKey}
           analyses={analyses}
           isLoadingHistory={isLoadingHistory}
           complaints={complaints}
           notifications={notifications}
+          verifications={verifications}
           ruleSetVersions={ruleSetVersions}
           auditEvents={auditEvents}
           selectedAnalysis={selectedAnalysis}
@@ -361,6 +352,7 @@ export default function App() {
           onDeleteAnalysis={handleDeleteAnalysis}
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+          onVerificationsUpdated={setVerifications}
           onComplaintCreated={(complaint) => {
             setComplaints((prev) => [complaint, ...prev]);
             void loadWorkspaceData();

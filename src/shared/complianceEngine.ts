@@ -625,6 +625,14 @@ export function evaluateCompliance(
       }
 
       case 'date_validity_and_order': {
+        const cleanMfd = field.rawValue
+          .replace(/^(?:date\s+of\s+(?:pkg|packing|mfg|mfd|manufacture)(?:\s*\/\s*mfd)?|mfd|mfg|pkd(?:\s*date)?)\s*[:\-]?\s*/i, '')
+          .trim() || field.rawValue.trim();
+        const cleanExp = expField?.rawValue
+          ? expField.rawValue
+              .replace(/^(?:best\s+before(?:\s*\/\s*use\s*by)?|use\s+by|exp(?:iry)?(?:\s*date)?)\s*[:\-]?\s*/i, '')
+              .trim() || expField.rawValue.trim()
+          : '';
         if (!mfdParsed.valid) {
           return {
             resultId,
@@ -654,7 +662,7 @@ export function evaluateCompliance(
             severity: rule.severity,
             status: 'UNVERIFIED',
             expected: rule.expectationSummary,
-            detected: `MFD: ${field.rawValue}${expField?.rawValue ? ` | USE BY: ${expField.rawValue}` : ''}`,
+            detected: `MFD: ${cleanMfd}${cleanExp ? ` | USE BY: ${cleanExp}` : ''}`,
             confidence,
             rationale: `${mfdParsed.reason} Per VAL-07, ambiguous day/month order is flagged for human review rather than guessed.`,
             correctiveSuggestion: 'Verify date format on package or print month name (e.g., 04 MAY 2026) to eliminate ambiguity.',
@@ -674,9 +682,9 @@ export function evaluateCompliance(
             severity: rule.severity,
             status: 'FAIL',
             expected: rule.expectationSummary,
-            detected: `MFD: ${field.rawValue} | USE BY: ${expField?.rawValue}`,
+            detected: `MFD: ${cleanMfd} | USE BY: ${cleanExp}`,
             confidence,
-            rationale: `Manufacture date (${field.rawValue}) is chronologically later than Use-By/Expiry date (${expField?.rawValue}).`,
+            rationale: `Manufacture date (${cleanMfd}) is chronologically later than Use-By/Expiry date (${cleanExp}).`,
             correctiveSuggestion: rule.correctiveSuggestion,
             evidenceImageId: field.sourceImageId,
             evidenceSide: field.sourceSide,
@@ -693,7 +701,7 @@ export function evaluateCompliance(
           severity: rule.severity,
           status: 'PASS',
           expected: rule.expectationSummary,
-          detected: `MFD: ${field.rawValue}${expField?.rawValue ? ` | USE BY: ${expField.rawValue}` : ''}`,
+          detected: `MFD: ${cleanMfd}${cleanExp ? ` | USE BY: ${cleanExp}` : ''}`,
           confidence,
           rationale: 'Manufacture and Use-By dates are valid and chronologically consistent.',
           correctiveSuggestion: null,
@@ -786,7 +794,7 @@ export function evaluateCompliance(
           ingredientsField.rawValue.includes(digitsOnly) &&
           Boolean(field.notes?.toLowerCase().includes('ingredients'));
 
-        const originality = verifyFssaiLicenseOriginality(fields);
+        const originality = verifyFssaiLicenseOriginality(fields, undefined, context.category);
 
         if (digitsOnly.length !== 14) {
           return {

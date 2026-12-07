@@ -263,15 +263,15 @@ export function HistoryView({
 
             {/* Desktop Table */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
+              <table className="w-full min-w-[780px] text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-indigo-50/60 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
-                    <th className="py-3.5 px-4 font-semibold">Package (Bold)</th>
-                    <th className="py-3.5 px-4 font-semibold">Status</th>
-                    <th className="py-3.5 px-4 font-semibold">Health Score</th>
-                    <th className="py-3.5 px-4 font-semibold">Company Standard</th>
-                    <th className="py-3.5 px-4 font-semibold text-center">Complaints</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                    <th className="py-3.5 px-4 font-semibold">Package</th>
+                    <th className="py-3.5 px-3 font-semibold whitespace-nowrap">Status</th>
+                    <th className="py-3.5 px-3 font-semibold whitespace-nowrap">Health Score</th>
+                    <th className="py-3.5 px-3 font-semibold whitespace-nowrap">Company Standard</th>
+                    <th className="py-3.5 px-3 font-semibold text-center whitespace-nowrap">Complaints</th>
+                    <th className="py-3.5 px-4 font-semibold text-right whitespace-nowrap min-w-[140px]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -316,20 +316,20 @@ export function HistoryView({
                             </div>
                           </div>
                         </td>
-                        <td className="py-4 px-4">
+                        <td className="py-4 px-3 whitespace-nowrap">
                           <StatusBadge status={item.overallStatus} compact />
                         </td>
-                        <td className="py-4 px-4 whitespace-nowrap font-mono font-bold">
+                        <td className="py-4 px-3 whitespace-nowrap font-mono font-bold">
                           {insights.nutritionProfile.available ? (
                             <span className="text-teal-700 dark:text-teal-300">
                               {insights.nutritionProfile.healthScore}/100 · Grade{' '}
                               {insights.nutritionProfile.nutriGrade}
                             </span>
                           ) : (
-                            <span className="text-slate-400">Non-Food</span>
+                            <span className="text-slate-500 dark:text-slate-400">Non-Food</span>
                           )}
                         </td>
-                        <td className="py-4 px-4 whitespace-nowrap font-mono text-xs font-extrabold">
+                        <td className="py-4 px-3 whitespace-nowrap font-mono text-xs font-extrabold">
                           {insights.companyStandardMatch.overallMatchStatus === 'MATCH' ? (
                             <span className="text-emerald-700 dark:text-emerald-400">
                               MATCH ({insights.companyStandardMatch.confidencePct}%)
@@ -340,17 +340,17 @@ export function HistoryView({
                             <span className="text-slate-500">UNVERIFIED</span>
                           )}
                         </td>
-                        <td className="py-4 px-4 text-center font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        <td className="py-4 px-3 text-center font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                           {complaintCount}
                         </td>
-                        <td className="py-4 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
+                        <td className="py-4 px-4 text-right whitespace-nowrap min-w-[140px]">
+                          <div className="inline-flex items-center justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => onSelectAnalysis(item)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-indigo-800 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-lg"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-indigo-800 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-lg whitespace-nowrap shrink-0"
                             >
-                              <ExternalLink className="w-4 h-4" />
+                              <ExternalLink className="w-4 h-4 shrink-0" />
                               <span>Open</span>
                             </button>
                             {canDeleteAnalysis && (
@@ -358,7 +358,7 @@ export function HistoryView({
                                 type="button"
                                 onClick={() => onDeleteAnalysis(item.analysisId)}
                                 aria-label={`Delete inspection ${item.analysisId}`}
-                                className="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-md"
+                                className="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-md shrink-0"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>

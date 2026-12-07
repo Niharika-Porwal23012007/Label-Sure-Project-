@@ -159,7 +159,7 @@ export function RoleDashboardShell<T extends string>({
         {/* Zone 2: Dedicated Role Navigation Links */}
         <nav
           aria-label="Primary"
-          className="hidden md:flex items-center gap-3 lg:gap-4 text-xs lg:text-[13px] font-medium text-slate-600 dark:text-slate-300 min-w-0 flex-1 justify-center overflow-x-auto"
+          className="hidden md:flex flex-wrap items-center justify-center gap-x-3 lg:gap-x-5 gap-y-1 text-xs lg:text-[13px] font-medium text-slate-600 dark:text-slate-300 min-w-0 flex-1"
         >
           {navItems.map((item) => {
             const active = activeView === item.id && !isDetailViewOpen;
@@ -191,12 +191,12 @@ export function RoleDashboardShell<T extends string>({
             {theme === 'dark' ? (
               <>
                 <Sun className="w-4 h-4 text-amber-400" />
-                <span className="hidden xl:inline">Light</span>
+                <span className="hidden xl:inline" dir="auto">{t('lightMode')}</span>
               </>
             ) : (
               <>
                 <Moon className="w-4 h-4 text-indigo-700" />
-                <span className="hidden xl:inline">Dark</span>
+                <span className="hidden xl:inline" dir="auto">{t('darkMode')}</span>
               </>
             )}
           </button>

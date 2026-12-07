@@ -92,6 +92,8 @@ export function MsmeDashboard({
     return { total: analyses.length, passed, needsFix, rate };
   }, [analyses]);
 
+  const isHydrating = isLoadingHistory && analyses.length === 0;
+
   function navigateTo(view: MsmeViewTab) {
     setActiveView(view);
     onSelectAnalysis(null);
@@ -116,7 +118,7 @@ export function MsmeDashboard({
       id: 'history',
       label: t('navHistory'),
       icon: <History className="w-5 h-5 shrink-0 text-cyan-600 dark:text-cyan-400" />,
-      badge: analyses.length,
+      badge: isHydrating ? '…' : analyses.length,
     },
   ];
 
@@ -184,7 +186,7 @@ export function MsmeDashboard({
                 My Pre-Market Audits
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                {stats.total}
+                {isHydrating ? '…' : stats.total}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Scoped to your MSME unit
@@ -196,7 +198,7 @@ export function MsmeDashboard({
                 Print-Ready Passed
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
-                {stats.passed}
+                {isHydrating ? '…' : stats.passed}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Ready for print fabrication
@@ -208,7 +210,7 @@ export function MsmeDashboard({
                 Needs Artwork Revision
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
-                {stats.needsFix}
+                {isHydrating ? '…' : stats.needsFix}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Fix before retail dispatch
@@ -220,7 +222,7 @@ export function MsmeDashboard({
                 Self-Audit Pass Rate
               </div>
               <div className="mt-2 text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {stats.rate}%
+                {isHydrating ? '…' : `${stats.rate}%`}
               </div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Under {activeVersionId}

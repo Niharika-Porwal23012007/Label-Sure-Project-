@@ -428,3 +428,63 @@ export function validateCredentials(
 
   return { success: true, identity };
 }
+
+export const GOVT_JURISDICTION_CIRCLES: string[] = [
+  'West Zone — Maharashtra & Madhya Pradesh Circle',
+  'North Zone — Delhi NCR & Haryana Circle',
+  'South Zone — Karnataka & Tamil Nadu Circle',
+  'East Zone — West Bengal & Odisha Circle',
+  'Central Directorate — New Delhi (National HQ)',
+  'Western Gujarat & Rajasthan Circle',
+];
+
+export interface GovtVerificationSubmission {
+  role: 'inspector' | 'maintainer';
+  fullName: string;
+  officialEmail: string;
+  authChannel: 'gov_email' | 'parichay_sso';
+  gazettedOfficerId: string;
+  jurisdictionCircle: string;
+}
+
+export function validateGovtVerificationInput(
+  input: GovtVerificationSubmission
+): { valid: boolean; error?: string; identity?: UserIdentity } {
+  const email = input.officialEmail.trim().toLowerCase();
+  const isOfficialDomain = /\.(gov\.in|nic\.in)$/i.test(email);
+  if (input.authChannel === 'gov_email' && !isOfficialDomain) {
+    return {
+      valid: false,
+      error: 'Official verification requires a valid .gov.in or .nic.in email address.',
+    };
+  }
+  if (input.gazettedOfficerId.trim().length < 5) {
+    return {
+      valid: false,
+      error: 'Please enter a valid Gazetted Officer / Legal Metrology Inspector ID (minimum 5 characters).',
+    };
+  }
+  if (!input.jurisdictionCircle.trim()) {
+    return {
+      valid: false,
+      error: 'Please select an assigned jurisdiction or state circle.',
+    };
+  }
+
+  const base = REAL_IDENTITIES[input.role];
+  return {
+    valid: true,
+    identity: {
+      ...base,
+      fullName: input.fullName.trim() || base.fullName,
+      email: email || base.email,
+      employeeOrRegId: input.gazettedOfficerId.trim().toUpperCase(),
+      jurisdictionOrZone: input.jurisdictionCircle.trim(),
+      badgeLabel:
+        input.authChannel === 'parichay_sso'
+          ? `Parichay (MeriPehchaan) Verified · ${base.badgeLabel}`
+          : `.gov.in Verified · ${base.badgeLabel}`,
+    },
+  };
+}
+

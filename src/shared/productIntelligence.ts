@@ -147,10 +147,30 @@ export function computePieChartSegments(results: RuleEvaluationResult[]): PieSeg
   });
 }
 
+export function isFoodOrBeverageCategory(category?: ProductCategory | null): boolean {
+  return category === 'packaged_food' || category === 'beverages';
+}
+
 export function verifyFssaiLicenseOriginality(
   fields: ExtractedField[],
-  ruleResults?: RuleEvaluationResult[]
+  ruleResults?: RuleEvaluationResult[],
+  category?: ProductCategory | null
 ): FssaiLicenseCheck {
+  if (category && !isFoodOrBeverageCategory(category)) {
+    return {
+      applicable: false,
+      licenseNumber: null,
+      digitCount: 0,
+      isValidFormat: false,
+      isOriginalPattern: false,
+      licenseTier: 'Not Applicable (Non-Food)',
+      stateCode: null,
+      authorityNote:
+        'N/A — Non-Food Commodity (FSSAI license verification applies only to Packaged Food & Beverages).',
+      placementStatus: 'MISSING',
+    };
+  }
+
   const fssaiField = fields.find((f) => f.fieldKey === 'fssai_license');
   const ingredientsField = fields.find((f) => f.fieldKey === 'ingredients');
   const fssaiRule = ruleResults?.find((r) => r.ruleId.startsWith('FSSAI-R5-LIC') || r.ruleId === 'FSSAI-02');
@@ -169,6 +189,7 @@ export function verifyFssaiLicenseOriginality(
 
   if (!digits) {
     return {
+      applicable: true,
       licenseNumber: null,
       digitCount: 0,
       isValidFormat: false,
@@ -212,6 +233,7 @@ export function verifyFssaiLicenseOriginality(
   }
 
   return {
+    applicable: true,
     licenseNumber: digits,
     digitCount,
     isValidFormat,
@@ -244,11 +266,21 @@ export function evaluateTextLegibility(
 
   const packSize = extractPackGramsOrMl(netQtyField?.rawValue ?? productContext.productNameHint ?? null);
   let requiredMinFontMm = 2.0;
+  let pdpSlabLabel = 'Standard Retail PDP (LMPC Rule 8 min 2.0 mm)';
   if (packSize !== null) {
-    if (packSize <= 50) requiredMinFontMm = 1.0;
-    else if (packSize <= 200) requiredMinFontMm = 2.0;
-    else if (packSize <= 1000) requiredMinFontMm = 4.0;
-    else requiredMinFontMm = 6.0;
+    if (packSize <= 50) {
+      requiredMinFontMm = 1.0;
+      pdpSlabLabel = '<= 50 g/ml Pack Slab (LMPC Rule 8 min 1.0 mm)';
+    } else if (packSize <= 200) {
+      requiredMinFontMm = 2.0;
+      pdpSlabLabel = '51–200 g/ml Pack Slab (LMPC Rule 8 min 2.0 mm)';
+    } else if (packSize <= 1000) {
+      requiredMinFontMm = 4.0;
+      pdpSlabLabel = '201–1000 g/ml Pack Slab (LMPC Rule 8 min 4.0 mm)';
+    } else {
+      requiredMinFontMm = 6.0;
+      pdpSlabLabel = '> 1000 g/ml Bulk Slab (LMPC Rule 8 min 6.0 mm)';
+    }
   }
 
   // Estimate printed numeral height in mm using bounding box vertical ratio vs standard retail pouch height (~180mm)
@@ -280,11 +312,12 @@ export function evaluateTextLegibility(
   return {
     estimatedFontHeightMm,
     requiredMinFontMm,
+    pdpSlabLabel,
     passesLmpcRule8,
     boldProductTitleDetected,
     note: passesLmpcRule8
-      ? `Principal declarations meet LMPC Rule 8 minimum numeral height (${estimatedFontHeightMm} mm >= ${requiredMinFontMm} mm required).`
-      : `Printed text/numeral height (~${estimatedFontHeightMm} mm) falls below LMPC Rule 8 threshold (${requiredMinFontMm} mm) or suffers low contrast.`,
+      ? `Principal declarations (${pdpSlabLabel}) meet LMPC Rule 8 minimum numeral height (${estimatedFontHeightMm} mm >= ${requiredMinFontMm} mm required).`
+      : `Printed text/numeral height (~${estimatedFontHeightMm} mm) falls below LMPC Rule 8 threshold (${requiredMinFontMm} mm for ${pdpSlabLabel}) or suffers low contrast.`,
   };
 }
 
@@ -304,7 +337,7 @@ export function computeNutritionProfile(
   const ingredientsField = fields.find((f) => f.fieldKey === 'ingredients');
   const combinedHint = `${productContext.productNameHint} ${fields.find((f) => f.fieldKey === 'product_name')?.rawValue ?? ''} ${ingredientsField?.rawValue ?? catalogProduct?.ingredientsText ?? ''}`.toLowerCase();
 
-  if (productContext.category === 'cosmetics' || productContext.category === 'household_goods') {
+  if (!isFoodOrBeverageCategory(productContext.category)) {
     return {
       available: false,
       healthScore: 0,
@@ -317,7 +350,9 @@ export function computeNutritionProfile(
       fiberG: null,
       novaGroup: null,
       source: 'ingredient_estimate',
-      alerts: ['Non-food commodity: Nutrition & Health Score applies to edible food and beverage categories.'],
+      alerts: [
+        'N/A — Non-Food Commodity: Nutrition Health Score & FSSAI HFSS thresholds apply strictly to Packaged Food & Beverages.',
+      ],
     };
   }
 
@@ -474,6 +509,66 @@ function normalizeToken(val: string | null | undefined): string {
   return (val || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+const TOKEN_STOP_WORDS = new Set([
+  'net',
+  'wt',
+  'weight',
+  'qty',
+  'quantity',
+  'pack',
+  'pvt',
+  'ltd',
+  'limited',
+  'llp',
+  'inc',
+  'consumer',
+  'products',
+  'product',
+  'country',
+  'of',
+  'origin',
+]);
+
+function extractNormalizedTokenSet(val: string | null | undefined, stripStops = true): string[] {
+  const spaced = (val || '')
+    .toLowerCase()
+    .replace(/(\d)(g|gm|gms|kg|ml|l|ltr|ltrs)\b/g, '$1 $2')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  if (!spaced) return [];
+  const rawTokens = spaced.split(/\s+/).map((tok) => {
+    if (tok === 'gms' || tok === 'gm' || tok === 'grams' || tok === 'gram') return 'g';
+    if (tok === 'kgs' || tok === 'kilogram' || tok === 'kilograms') return 'kg';
+    if (tok === 'ltr' || tok === 'ltrs' || tok === 'litre' || tok === 'litres' || tok === 'liter' || tok === 'liters') {
+      return 'l';
+    }
+    return tok;
+  });
+  return Array.from(
+    new Set(rawTokens.filter((t) => t.length > 0 && (!stripStops || !TOKEN_STOP_WORDS.has(t))))
+  );
+}
+
+function tokensMatch(scanned: string | null | undefined, standard: string | null | undefined): boolean {
+  const normA = normalizeToken(scanned);
+  const normB = normalizeToken(standard);
+  if (!normA || !normB) return false;
+  if (normA === normB || normA.includes(normB) || normB.includes(normA)) return true;
+
+  const setA = extractNormalizedTokenSet(scanned, true);
+  const setB = extractNormalizedTokenSet(standard, true);
+  if (setA.length === 0 || setB.length === 0) return false;
+
+  const smaller = setA.length <= setB.length ? setA : setB;
+  const larger = new Set(setA.length <= setB.length ? setB : setA);
+  const overlap = smaller.filter((tok) => larger.has(tok)).length;
+
+  // Order-independent exact token subset (e.g., "POTATO CHIPS CLASSIC SALTED" vs "Classic Salted Potato Chips")
+  if (overlap === smaller.length) return true;
+  const unionSize = new Set([...setA, ...setB]).size;
+  return unionSize > 0 && overlap / unionSize >= 0.65;
+}
+
 export function matchCompanyStandards(
   fields: ExtractedField[],
   productContext: ProductContext,
@@ -503,15 +598,12 @@ export function matchCompanyStandards(
     : undefined;
 
   if (!matchedProduct && scannedName) {
-    const cleanTarget = scannedName.toLowerCase();
     matchedProduct = catalog.find((p) => {
-      const pName = p.productName.toLowerCase();
-      const brandAndName = `${p.brands} ${p.productName}`.toLowerCase();
+      const brandAndName = `${p.brands} ${p.productName}`;
       return (
-        cleanTarget.includes(pName) ||
-        pName.includes(cleanTarget) ||
-        cleanTarget.includes(brandAndName) ||
-        (p.brands.length >= 4 && cleanTarget.includes(p.brands.toLowerCase()))
+        tokensMatch(scannedName, p.productName) ||
+        tokensMatch(scannedName, brandAndName) ||
+        (p.brands.length >= 4 && normalizeToken(scannedName).includes(normalizeToken(p.brands)))
       );
     });
   }
@@ -590,28 +682,24 @@ export function matchCompanyStandards(
 
   const comparisons: CompanyStandardComparison[] = [];
 
-  const normScannedName = normalizeToken(scannedName);
-  const normStdName = normalizeToken(referenceSpec.name);
   comparisons.push({
     attribute: 'Published Product Name',
     scannedValue: scannedName || 'Not detected',
     companyStandardValue: referenceSpec.name,
     status: !scannedName
       ? 'MISSING'
-      : normScannedName.includes(normStdName) || normStdName.includes(normScannedName)
+      : tokensMatch(scannedName, referenceSpec.name)
         ? 'MATCH'
         : 'MISMATCH',
   });
 
-  const normScannedQty = normalizeToken(scannedQty).replace(/^net(?:weight|wt|quantity)/, '');
-  const normStdQty = normalizeToken(referenceSpec.quantity);
   comparisons.push({
     attribute: 'Standard Net Quantity',
     scannedValue: scannedQty || 'Not detected',
     companyStandardValue: referenceSpec.quantity,
     status: !scannedQty
       ? 'MISSING'
-      : normScannedQty.includes(normStdQty) || normStdQty.includes(normScannedQty)
+      : tokensMatch(scannedQty, referenceSpec.quantity)
         ? 'MATCH'
         : 'MISMATCH',
   });
@@ -622,7 +710,8 @@ export function matchCompanyStandards(
     companyStandardValue: referenceSpec.brand,
     status: !scannedMfg
       ? 'MISSING'
-      : normalizeToken(scannedMfg).includes(normalizeToken(referenceSpec.brand.split(' ')[0]))
+      : tokensMatch(scannedMfg, referenceSpec.brand) ||
+          normalizeToken(scannedMfg).includes(normalizeToken(referenceSpec.brand.split(' ')[0]))
         ? 'MATCH'
         : 'MISMATCH',
   });
@@ -633,7 +722,7 @@ export function matchCompanyStandards(
     companyStandardValue: referenceSpec.origin,
     status: !scannedOrigin
       ? 'MISSING'
-      : normalizeToken(scannedOrigin).includes(normalizeToken(referenceSpec.origin))
+      : tokensMatch(scannedOrigin, referenceSpec.origin)
         ? 'MATCH'
         : 'MISMATCH',
   });
@@ -704,7 +793,10 @@ export function buildPublicNotices(
     });
   }
 
-  if (fssai.placementStatus === 'MISPLACED_IN_INGREDIENTS' || (fssai.licenseNumber && !fssai.isOriginalPattern)) {
+  if (
+    fssai.applicable !== false &&
+    (fssai.placementStatus === 'MISPLACED_IN_INGREDIENTS' || (fssai.licenseNumber && !fssai.isOriginalPattern))
+  ) {
     notices.push({
       noticeId: 'NTC-FSSAI-ORIG',
       severity: 'critical',
@@ -767,7 +859,11 @@ export function getEnrichedAnalysisInsights(
 
   const fssaiVerification =
     analysis.fssaiVerification ??
-    verifyFssaiLicenseOriginality(analysis.extractedFields, analysis.ruleResults);
+    verifyFssaiLicenseOriginality(
+      analysis.extractedFields,
+      analysis.ruleResults,
+      analysis.productContext.category
+    );
 
   const textLegibility =
     analysis.textLegibility ??

@@ -281,17 +281,23 @@ export function NewInspectionView({
     setOrigin(product.origin);
     setDigitalQrInput(product.qrGroundTruthJson);
 
-    const queued: QueuedSideImage[] = [];
-    for (const item of loadedFiles) {
-      const decodedQr = await decodeQrFromImageFile(item.file);
-      queued.push({
-        localId: `off-${product.code}-${item.side}-${Date.now()}`,
-        file: item.file,
-        previewUrl: URL.createObjectURL(item.file),
-        side: item.side,
-        decodedQr,
-      });
-    }
+    const queued: QueuedSideImage[] = await Promise.all(
+      loadedFiles.map(async (item) => {
+        let decodedQr: string | null = null;
+        try {
+          decodedQr = await decodeQrFromImageFile(item.file);
+        } catch {
+          decodedQr = null;
+        }
+        return {
+          localId: `off-${product.code}-${item.side}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          file: item.file,
+          previewUrl: URL.createObjectURL(item.file),
+          side: item.side,
+          decodedQr,
+        };
+      })
+    );
     setImages(queued);
     uploadSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -529,11 +535,11 @@ export function NewInspectionView({
               <span className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-2">
                 Package Origin
               </span>
-              <div className="grid grid-cols-2 gap-2 p-1 bg-indigo-50/80 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 rounded-xl">
+              <div className="flex flex-wrap gap-2 p-1.5 bg-indigo-50/80 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 rounded-xl">
                 <button
                   type="button"
                   onClick={() => setOrigin('domestic')}
-                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  className={`flex-1 min-w-[140px] px-3 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
                     origin === 'domestic'
                       ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
                       : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -544,7 +550,7 @@ export function NewInspectionView({
                 <button
                   type="button"
                   onClick={() => setOrigin('imported')}
-                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  className={`flex-1 min-w-[120px] px-3 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
                     origin === 'imported'
                       ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
                       : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'

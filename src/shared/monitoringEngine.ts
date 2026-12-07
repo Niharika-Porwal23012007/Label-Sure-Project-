@@ -272,6 +272,7 @@ export function computeAdminMetrics(
     beverages: { category: 'beverages', total: 0, fails: 0, complaints: 0 },
     cosmetics: { category: 'cosmetics', total: 0, fails: 0, complaints: 0 },
     household_goods: { category: 'household_goods', total: 0, fails: 0, complaints: 0 },
+    pharma_otc: { category: 'pharma_otc', total: 0, fails: 0, complaints: 0 },
     imported_goods: { category: 'imported_goods', total: 0, fails: 0, complaints: 0 },
   };
 

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { BookOpenCheck, CheckCircle2, Lock, Plus, UploadCloud } from 'lucide-react';
+import { CATEGORY_LABELS } from '../shared/rules';
 import type {
   AuditEvent,
+  ProductCategory,
   RuleDefinition,
   RuleSetVersion,
   UserRole,
@@ -14,6 +16,8 @@ interface RuleRepositoryViewProps {
   auditEvents: AuditEvent[];
   onRulesUpdated: (versions: RuleSetVersion[], auditEvents: AuditEvent[]) => void;
 }
+
+const ALL_CATEGORIES = Object.keys(CATEGORY_LABELS) as ProductCategory[];
 
 export function RuleRepositoryView({
   role,
@@ -45,11 +49,25 @@ export function RuleRepositoryView({
   const inspectedVersion =
     ruleSetVersions.find((v) => v.versionId === selectedVersionId) ?? activeVersion;
 
-  function handleThresholdChange(ruleId: string, nextVal: number) {
+  function updateDraftRule(ruleId: string, patch: Partial<RuleDefinition>) {
     setDraftRules((prev) =>
-      prev.map((r) =>
-        r.ruleId === ruleId ? { ...r, confidenceThreshold: nextVal } : r
-      )
+      prev.map((r) => (r.ruleId === ruleId ? { ...r, ...patch } : r))
+    );
+  }
+
+  function toggleRuleCategory(ruleId: string, category: ProductCategory) {
+    setDraftRules((prev) =>
+      prev.map((r) => {
+        if (r.ruleId !== ruleId) return r;
+        const current = r.categoryApplicability === 'all' ? [...ALL_CATEGORIES] : [...r.categoryApplicability];
+        const exists = current.includes(category);
+        const next = exists ? current.filter((c) => c !== category) : [...current, category];
+        if (next.length === 0) return r; // keep at least one category
+        return {
+          ...r,
+          categoryApplicability: next.length === ALL_CATEGORIES.length ? 'all' : next,
+        };
+      })
     );
   }
 
@@ -131,6 +149,12 @@ export function RuleRepositoryView({
           <button
             type="button"
             onClick={() => {
+              if (!isEditingDraft) {
+                const source = existingDraft ?? activeVersion;
+                if (source) {
+                  setDraftRules(source.rules.map((r) => ({ ...r })));
+                }
+              }
               setIsEditingDraft((v) => !v);
               setErrorMessage(null);
               setStatusMessage(null);
@@ -166,11 +190,19 @@ export function RuleRepositoryView({
 
       {/* Draft Rule Editor (Maintainer Only) */}
       {isEditingDraft && role === 'maintainer' && (
-        <section className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 rounded-2xl p-6 space-y-5 shadow-xs">
+        <section
+          data-testid="draft-rule-editor"
+          className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 rounded-2xl p-6 space-y-5 shadow-xs"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              Draft Rule-Set Editor
-            </h2>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                Draft Rule-Set Editor
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Configure LMPC citations, statutory rule descriptions, applicable commodity categories, and AI confidence thresholds.
+              </p>
+            </div>
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -229,23 +261,28 @@ export function RuleRepositoryView({
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
-                  <th className="py-3 px-4 font-semibold">Rule ID</th>
-                  <th className="py-3 px-4 font-semibold">Title</th>
-                  <th className="py-3 px-4 font-semibold">Confidence Threshold</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {draftRules.map((r) => (
-                  <tr key={r.ruleId}>
-                    <td className="py-3 px-4 font-mono font-semibold text-indigo-700 dark:text-indigo-400">
-                      {r.ruleId}
-                    </td>
-                    <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{r.title}</td>
-                    <td className="py-3 px-4">
+          <div className="space-y-4">
+            {draftRules.map((r) => {
+              const isAllCats = r.categoryApplicability === 'all';
+              const activeCats = isAllCats ? ALL_CATEGORIES : r.categoryApplicability;
+              return (
+                <div
+                  key={r.ruleId}
+                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-indigo-700 dark:text-indigo-400">
+                        {r.ruleId}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {r.title}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                        Confidence Threshold:
+                      </span>
                       <input
                         type="number"
                         min={0.5}
@@ -254,15 +291,105 @@ export function RuleRepositoryView({
                         aria-label={`Confidence threshold for ${r.ruleId}`}
                         value={r.confidenceThreshold}
                         onChange={(e) =>
-                          handleThresholdChange(r.ruleId, Number.parseFloat(e.target.value) || 0.75)
+                          updateDraftRule(r.ruleId, {
+                            confidenceThreshold: Number.parseFloat(e.target.value) || 0.75,
+                          })
                         }
-                        className="w-28 px-3 py-1.5 text-sm font-mono tabular-nums bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                        className="w-24 px-2.5 py-1 text-sm font-mono tabular-nums bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
                       />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        LMPC / Statutory Citation
+                      </label>
+                      <input
+                        type="text"
+                        aria-label={`Citation for ${r.ruleId}`}
+                        value={r.legalReference}
+                        onChange={(e) =>
+                          updateDraftRule(r.ruleId, { legalReference: e.target.value })
+                        }
+                        className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Corrective Artwork / Compliance Action
+                      </label>
+                      <input
+                        type="text"
+                        aria-label={`Corrective action for ${r.ruleId}`}
+                        value={r.correctiveSuggestion}
+                        onChange={(e) =>
+                          updateDraftRule(r.ruleId, { correctiveSuggestion: e.target.value })
+                        }
+                        className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      Statutory Rule Description
+                    </label>
+                    <textarea
+                      rows={2}
+                      aria-label={`Rule description for ${r.ruleId}`}
+                      value={r.expectationSummary}
+                      onChange={(e) =>
+                        updateDraftRule(r.ruleId, { expectationSummary: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        Applicable Commodity Categories
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateDraftRule(r.ruleId, { categoryApplicability: 'all' })}
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
+                          isAllCats
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        All Categories
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {ALL_CATEGORIES.map((cat) => {
+                        const checked = activeCats.includes(cat);
+                        return (
+                          <label
+                            key={cat}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer ${
+                              checked
+                                ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 font-semibold'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleRuleCategory(r.ruleId, cat)}
+                              className="rounded border-slate-300"
+                            />
+                            <span>{CATEGORY_LABELS[cat]}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

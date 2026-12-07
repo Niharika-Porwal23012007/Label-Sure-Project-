@@ -34,14 +34,18 @@ import {
   filterAnalysesForRole,
   parseValidUserRole,
 } from './src/shared/rolePermissions';
+import { validateGovtVerificationInput } from './src/shared/authTypes';
 import type {
   AnalysisRecord,
   ComplaintIssueType,
   ComplaintStatus,
   ComplianceStatus,
   ConsumerComplaint,
+  EnforcementActionRecord,
+  EnforcementActionType,
   GeoLocation,
   ImageAsset,
+  InspectorVerificationRecord,
   PackageOrigin,
   PackageSideLabel,
   ProductCategory,
@@ -116,12 +120,6 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'labelsure-api' });
-  });
-
-  app.get('/api/config', (_req, res) => {
-    res.json({
-      mapsApiKey: process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || '',
-    });
   });
 
   app.get('/api/geo/reverse', async (req, res) => {
@@ -682,6 +680,354 @@ async function startServer() {
     res.json({ analysis });
   });
 
+  // Inspector Legal Metrology enforcement action (Show-Cause Notice, Seizure Memo, Compounding Order)
+  app.post('/api/analyses/:id/enforcement', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (!role || !canRolePerform(role, 'adjudicate_review')) {
+      denyRoleAction(
+        res,
+        role,
+        'ENFORCEMENT_ACTION_DENIED',
+        req.params.id,
+        'Only Legal Metrology Inspectors can issue Show-Cause Notices, Seizure Memos, or Compounding Orders.'
+      );
+      return;
+    }
+
+    const {
+      actionType,
+      retailerName,
+      retailerGstin,
+      premisesAddress,
+      officerId,
+      officerName,
+      jurisdiction,
+      compoundingFeeInr,
+      seizedQuantity,
+      notes,
+    } = req.body as {
+      actionType: EnforcementActionType;
+      retailerName: string;
+      retailerGstin?: string;
+      premisesAddress: string;
+      officerId: string;
+      officerName?: string;
+      jurisdiction?: string;
+      compoundingFeeInr?: number | null;
+      seizedQuantity?: string;
+      notes: string;
+    };
+
+    const validTypes: EnforcementActionType[] = [
+      'show_cause_notice',
+      'seizure_memo',
+      'compounding_order',
+    ];
+    if (!validTypes.includes(actionType)) {
+      res.status(400).json({ error: 'Invalid Legal Metrology enforcement action type.' });
+      return;
+    }
+    if (!retailerName?.trim() || !premisesAddress?.trim() || !officerId?.trim() || !notes?.trim()) {
+      res.status(400).json({
+        error: 'Retailer name, premises address, Inspector ID, and statutory remarks are required.',
+      });
+      return;
+    }
+
+    const store = readStore();
+    const analysis = store.analyses.find((a) => a.analysisId === req.params.id);
+    if (!analysis) {
+      res.status(404).json({ error: 'Inspection record not found.' });
+      return;
+    }
+
+    const statutorySection =
+      actionType === 'show_cause_notice'
+        ? 'Legal Metrology Act, 2009 · Sec. 18 & Sec. 36 / LMPC Rule 6'
+        : actionType === 'seizure_memo'
+          ? 'Legal Metrology Act, 2009 · Sec. 15 (Search & Seizure Power)'
+          : 'Legal Metrology Act, 2009 · Sec. 48 (Compounding of Offences)';
+
+    const loc = analysis.productContext.location;
+    const action: EnforcementActionRecord = {
+      actionId: createId('ENF'),
+      actionType,
+      issuedAt: new Date().toISOString(),
+      officerId: officerId.trim(),
+      officerName: (officerName || 'Legal Metrology Inspector').trim(),
+      jurisdiction: (jurisdiction || loc?.state || 'Legal Metrology State Circle').trim(),
+      retailerName: retailerName.trim(),
+      retailerGstin: (retailerGstin || 'UNREGISTERED / URP').trim().toUpperCase(),
+      premisesAddress: premisesAddress.trim(),
+      locationLabel: loc ? `${loc.city}, ${loc.state}` : 'Field Inspection Premises',
+      lat: loc?.lat ?? null,
+      lng: loc?.lng ?? null,
+      statutorySection,
+      compoundingFeeInr:
+        actionType === 'compounding_order' && Number.isFinite(Number(compoundingFeeInr))
+          ? Number(compoundingFeeInr)
+          : null,
+      seizedQuantity:
+        actionType === 'seizure_memo' && seizedQuantity?.trim() ? seizedQuantity.trim() : null,
+      notes: notes.trim(),
+    };
+
+    analysis.enforcementActions = [action, ...(analysis.enforcementActions ?? [])];
+    store.auditEvents.unshift({
+      eventId: createId('EVT'),
+      timestamp: action.issuedAt,
+      actor: `${action.officerName} (${action.officerId})`,
+      role: 'inspector',
+      action: `ENFORCEMENT_${actionType.toUpperCase()}`,
+      target: `${analysis.analysisId}:${action.actionId}`,
+      outcome: 'success',
+      details: `Issued ${actionType.replace(/_/g, ' ')} against ${action.retailerName} (GSTIN: ${action.retailerGstin}) under ${statutorySection}.`,
+    });
+    writeStore(store);
+
+    res.status(201).json({ analysis, action });
+  });
+
+  // Government Officer Verification Queue & Parichay / .gov.in onboarding
+  app.post('/api/auth/gov-verification', (req, res) => {
+    const body = req.body as {
+      role?: 'inspector' | 'maintainer';
+      fullName?: string;
+      officialEmail?: string;
+      authChannel?: 'gov_email' | 'parichay_sso';
+      gazettedOfficerId?: string;
+      jurisdictionCircle?: string;
+    };
+
+    if (body.role !== 'inspector' && body.role !== 'maintainer') {
+      res.status(400).json({ error: 'Government verification applies only to Inspector and Admin portals.' });
+      return;
+    }
+
+    const validation = validateGovtVerificationInput({
+      role: body.role,
+      fullName: String(body.fullName || ''),
+      officialEmail: String(body.officialEmail || ''),
+      authChannel: body.authChannel === 'parichay_sso' ? 'parichay_sso' : 'gov_email',
+      gazettedOfficerId: String(body.gazettedOfficerId || ''),
+      jurisdictionCircle: String(body.jurisdictionCircle || ''),
+    });
+
+    if (!validation.valid || !validation.identity) {
+      res.status(400).json({ error: validation.error || 'Invalid government officer credentials.' });
+      return;
+    }
+
+    const store = readStore();
+    const cleanGazetteId = String(body.gazettedOfficerId || '').trim().toUpperCase();
+    const existing = store.inspectorVerifications.find(
+      (v) => v.gazettedOfficerId.toUpperCase() === cleanGazetteId
+    );
+    const now = new Date().toISOString();
+
+    let verification: InspectorVerificationRecord;
+    if (existing) {
+      existing.fullName = validation.identity.fullName;
+      existing.officialEmail = validation.identity.email;
+      existing.jurisdictionCircle = validation.identity.jurisdictionOrZone;
+      existing.authChannel = body.authChannel === 'parichay_sso' ? 'parichay_sso' : 'gov_email';
+      if (existing.status === 'revoked') {
+        existing.status = 'pending';
+        existing.reviewedAt = null;
+        existing.reviewedBy = null;
+      }
+      verification = existing;
+    } else {
+      verification = {
+        verificationId: createId('VER'),
+        submittedAt: now,
+        reviewedAt: null,
+        reviewedBy: null,
+        role: body.role,
+        fullName: validation.identity.fullName,
+        officialEmail: validation.identity.email,
+        authChannel: body.authChannel === 'parichay_sso' ? 'parichay_sso' : 'gov_email',
+        gazettedOfficerId: cleanGazetteId,
+        jurisdictionCircle: validation.identity.jurisdictionOrZone,
+        status: 'pending',
+        reviewNote: null,
+      };
+      store.inspectorVerifications.unshift(verification);
+    }
+
+    store.auditEvents.unshift({
+      eventId: createId('EVT'),
+      timestamp: now,
+      actor: `${validation.identity.fullName} (${cleanGazetteId})`,
+      role: body.role,
+      action: 'GOVT_OFFICER_VERIFICATION_SUBMITTED',
+      target: verification.verificationId,
+      outcome: 'success',
+      details: `Authenticated via ${verification.authChannel} for ${verification.jurisdictionCircle} (Status: ${verification.status}).`,
+    });
+    writeStore(store);
+
+    res.status(201).json({ identity: validation.identity, verification });
+  });
+
+  app.get('/api/admin/verifications', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (!role || !canRolePerform(role, 'manage_rules')) {
+      denyRoleAction(
+        res,
+        role,
+        'ADMIN_VERIFICATIONS_DENIED',
+        'inspector-verifications',
+        'Only Central Standards Administrators can view the Inspector Gazette verification queue.'
+      );
+      return;
+    }
+    const store = readStore();
+    res.json({ verifications: store.inspectorVerifications });
+  });
+
+  app.post('/api/admin/verifications/:id/status', (req, res) => {
+    const role = resolveRequestRole(req);
+    if (!role || !canRolePerform(role, 'manage_rules')) {
+      denyRoleAction(
+        res,
+        role,
+        'ADMIN_VERIFICATION_UPDATE_DENIED',
+        req.params.id,
+        'Only Central Standards Administrators can approve or revoke Gazette Officer IDs.'
+      );
+      return;
+    }
+
+    const { status, reviewNote } = req.body as {
+      status: 'approved' | 'revoked';
+      reviewNote?: string;
+    };
+    if (status !== 'approved' && status !== 'revoked') {
+      res.status(400).json({ error: 'Verification status must be "approved" or "revoked".' });
+      return;
+    }
+
+    const store = readStore();
+    const record = store.inspectorVerifications.find((v) => v.verificationId === req.params.id);
+    if (!record) {
+      res.status(404).json({ error: 'Officer verification record not found.' });
+      return;
+    }
+
+    record.status = status;
+    record.reviewedAt = new Date().toISOString();
+    record.reviewedBy = 'Dr. Ananya Verma (Central Standards Admin)';
+    record.reviewNote =
+      reviewNote?.trim() ||
+      (status === 'approved'
+        ? 'Approved after Gazette Officer ID cross-check.'
+        : 'Revoked pending jurisdiction re-validation.');
+
+    store.auditEvents.unshift({
+      eventId: createId('EVT'),
+      timestamp: record.reviewedAt,
+      actor: record.reviewedBy,
+      role: 'maintainer',
+      action: status === 'approved' ? 'OFFICER_GAZETTE_APPROVED' : 'OFFICER_GAZETTE_REVOKED',
+      target: `${record.verificationId}:${record.gazettedOfficerId}`,
+      outcome: 'success',
+      details: `${status.toUpperCase()} officer ${record.fullName} (${record.gazettedOfficerId}) · ${record.reviewNote}`,
+    });
+    writeStore(store);
+
+    res.json({ verification: record, verifications: store.inspectorVerifications });
+  });
+
+  // Public Consumer Quick Label Scan (lightweight non-persisted check)
+  app.post('/api/public/quick-scan', (req, res) => {
+    upload.array('images', 2)(req, res, async (uploadErr) => {
+      try {
+        if (uploadErr) {
+          res.status(400).json({ error: uploadErr.message || 'Image upload failed.' });
+          return;
+        }
+        const files = (req.files as Express.Multer.File[]) || [];
+        if (files.length === 0) {
+          res.status(400).json({ error: 'Please upload at least one package photo to scan.' });
+          return;
+        }
+
+        const validatedAssets: Array<{
+          imageId: string;
+          side: PackageSideLabel;
+          mimeType: string;
+          base64Data: string;
+        }> = [];
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const val = validateImageBuffer(f.buffer, f.mimetype, f.size);
+          if (!val.valid || !val.detectedMime) {
+            res.status(400).json({ error: val.error || 'Unsupported image file.' });
+            return;
+          }
+          validatedAssets.push({
+            imageId: `QSCAN-${i + 1}`,
+            side: i === 0 ? 'front' : 'back',
+            mimeType: val.detectedMime,
+            base64Data: f.buffer.toString('base64'),
+          });
+        }
+
+        const productContext: ProductContext = {
+          productNameHint: String(req.body.productNameHint || '').trim(),
+          category: (req.body.category as ProductCategory) || 'packaged_food',
+          origin: (req.body.origin as PackageOrigin) === 'imported' ? 'imported' : 'domestic',
+          isWholesale: false,
+        };
+
+        const store = readStore();
+        const activeRuleSet = getActiveRuleSet(store);
+        if (!activeRuleSet) {
+          res.status(409).json({ error: 'No active rule set available.' });
+          return;
+        }
+
+        const extraction = await extractPackageImagesWithGemini(validatedAssets, productContext);
+        const ruleResults = evaluateCompliance(
+          activeRuleSet.rules,
+          extraction.mergedFields,
+          productContext,
+          validatedAssets.length
+        );
+        const { overallStatus, summaryCounts } = aggregateOverallStatus(ruleResults);
+        const ocrQr = extraction.perImageOcr.find((o) => o.ocrDetectedQrText)?.ocrDetectedQrText ?? null;
+        const qrVerification = crossVerifyQrData(
+          extraction.mergedFields,
+          ocrQr,
+          ocrQr ? 'ocr_detected' : 'none'
+        );
+        const catalog = loadDatasetCatalog();
+        const previewRecord: AnalysisRecord = {
+          analysisId: createId('QSCAN'),
+          createdAt: new Date().toISOString(),
+          createdBy: 'Public Consumer Quick Scan',
+          role: 'public',
+          processingStatus: 'completed',
+          errorMessage: null,
+          productContext,
+          ruleSetVersionId: activeRuleSet.versionId,
+          images: [],
+          extractedFields: extraction.mergedFields,
+          ruleResults,
+          qrVerification,
+          overallStatus,
+          summaryCounts,
+        };
+        const insights = getEnrichedAnalysisInsights(previewRecord, catalog);
+        res.json({ scan: { ...previewRecord, ...insights } });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Quick label scan failed.';
+        res.status(500).json({ error: message });
+      }
+    });
+  });
+
   // Get rule-set versions & audit events
   app.get('/api/rules', (_req, res) => {
     const store = readStore();
@@ -838,13 +1184,24 @@ async function startServer() {
     });
   });
 
-  // List consumer complaints (newest first)
-  app.get('/api/complaints', (_req, res) => {
+  // List consumer complaints (scoped to submitter token for public consumers to prevent third-party PII leaks)
+  app.get('/api/complaints', (req, res) => {
+    const role = resolveRequestRole(req) ?? 'public';
+    const rawTracker = req.headers['x-client-tracker-id'];
+    const clientTrackerId = (Array.isArray(rawTracker) ? rawTracker[0] : rawTracker || '').trim();
+
     const store = readStore();
     const sorted = [...store.complaints].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
-    res.json({ complaints: sorted });
+
+    const visible =
+      role === 'public'
+        ? sorted.filter((c) => Boolean(clientTrackerId && c.submitterToken === clientTrackerId))
+        : sorted;
+
+    const sanitized = visible.map(({ submitterToken: _hidden, ...rest }) => rest);
+    res.json({ complaints: sanitized });
   });
 
   // File a new geo-tagged consumer complaint (supports multipart form with optional evidence image OR JSON)
@@ -955,6 +1312,9 @@ async function startServer() {
       const now = new Date().toISOString();
       const complaintId = createId('CMP');
 
+      const rawTracker = req.headers['x-client-tracker-id'];
+      const submitterToken = (Array.isArray(rawTracker) ? rawTracker[0] : rawTracker || '').trim() || undefined;
+
       const complaint: ConsumerComplaint = {
         complaintId,
         createdAt: now,
@@ -976,6 +1336,7 @@ async function startServer() {
         reporterContact,
         assignedOfficer: `${location.city} Legal Metrology Desk`,
         resolutionNote: null,
+        submitterToken,
       };
 
       const newAlerts = generateNotificationsForComplaint(
@@ -1000,7 +1361,8 @@ async function startServer() {
       });
       writeStore(store);
 
-      res.status(201).json({ complaint, newNotifications: newAlerts });
+      const { submitterToken: _hidden, ...publicComplaint } = complaint;
+      res.status(201).json({ complaint: publicComplaint, newNotifications: newAlerts });
     };
 
     if (contentType.includes('multipart/form-data')) {
@@ -1191,6 +1553,7 @@ async function startServer() {
       'beverages',
       'cosmetics',
       'household_goods',
+      'pharma_otc',
       'imported_goods',
     ]);
     const category = allowedCategories.has(rawCat)
@@ -1235,7 +1598,7 @@ async function startServer() {
     try {
       const upstream = await fetch(check.url.toString(), {
         redirect: 'error',
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(4000),
         headers: {
           'User-Agent': 'LabelSure/1.0 (compliance-inspection)',
         },
@@ -1319,6 +1682,7 @@ async function startServer() {
     const vitePromise = createViteServer({
       server: {
         middlewareMode: true,
+        allowedHosts: true,
         hmr: !disableHmr,
         ws: disableHmr ? false : undefined,
         watch: disableHmr ? null : {},
