@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { sanitizeDetectedEvidence } from '../shared/complianceEngine';
 import { INITIAL_RULE_SET_VERSIONS, INITIAL_VERSION_ID } from '../shared/rules';
 import type {
   AnalysisRecord,
@@ -88,6 +89,19 @@ export function readStore(): StoreData {
             ...structuredClone(freshSeed),
             enforcementActions: existing.enforcementActions,
           };
+        }
+        let ruleUpdated = false;
+        const cleanedRules = (existing.ruleResults || []).map((rule) => {
+          const cleanedDetected = sanitizeDetectedEvidence(rule.detected);
+          if (cleanedDetected !== rule.detected) {
+            ruleUpdated = true;
+            return { ...rule, detected: cleanedDetected };
+          }
+          return rule;
+        });
+        if (ruleUpdated) {
+          migrated = true;
+          return { ...existing, ruleResults: cleanedRules };
         }
         return existing;
       });

@@ -304,6 +304,19 @@ export function parseDateDeclaration(raw: string | null): ParsedDateInfo {
   return { valid: false, ambiguous: false, dateMs: null, formatted: null, reason: `Unrecognized date format "${cleaned}".` };
 }
 
+export function sanitizeDetectedEvidence(value: string): string {
+  if (!value) return value;
+  return value
+    .replace(
+      /(^|\|\s*)(?:MFD|MFG|PKD)\s*:\s*(?:(?:DATE\s+OF\s+(?:PKG|PACKING|MFG|MFD|MANUFACTURE)|MFD|MFG|PKD(?:\s*DATE)?)(?:\s*\/\s*(?:MFD|MFG|PKD))?\s*[:\-]\s*)+/gi,
+      '$1MFD: '
+    )
+    .replace(
+      /(^|\|\s*)(?:USE\s+BY|BEST\s+BEFORE|EXP(?:IRY)?)\s*:\s*(?:(?:BEST\s+BEFORE|USE\s+BY|EXP(?:IRY)?(?:\s*DATE)?)(?:\s*\/\s*(?:USE\s+BY|BEST\s+BEFORE|EXP(?:IRY)?))?\s*[:\-]\s*)+/gi,
+      '$1USE BY: '
+    );
+}
+
 export function selectApplicableRules(
   rules: RuleDefinition[],
   context: ProductContext
@@ -626,11 +639,17 @@ export function evaluateCompliance(
 
       case 'date_validity_and_order': {
         const cleanMfd = field.rawValue
-          .replace(/^(?:date\s+of\s+(?:pkg|packing|mfg|mfd|manufacture)(?:\s*\/\s*mfd)?|mfd|mfg|pkd(?:\s*date)?)\s*[:\-]?\s*/i, '')
+          .replace(
+            /^(?:(?:date\s+of\s+(?:pkg|packing|mfg|mfd|manufacture)|mfd|mfg|pkd(?:\s*date)?)(?:\s*\/\s*(?:mfd|mfg|pkd|date\s+of\s+(?:pkg|packing|mfg|mfd|manufacture)))*\s*[:\-]\s*)+/i,
+            ''
+          )
           .trim() || field.rawValue.trim();
         const cleanExp = expField?.rawValue
           ? expField.rawValue
-              .replace(/^(?:best\s+before(?:\s*\/\s*use\s*by)?|use\s+by|exp(?:iry)?(?:\s*date)?)\s*[:\-]?\s*/i, '')
+              .replace(
+                /^(?:(?:best\s+before|use\s+by|exp(?:iry)?(?:\s*date)?)(?:\s*\/\s*(?:use\s+by|best\s+before|exp(?:iry)?))*\s*[:\-]\s*)+/i,
+                ''
+              )
               .trim() || expField.rawValue.trim()
           : '';
         if (!mfdParsed.valid) {

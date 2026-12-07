@@ -13,6 +13,7 @@ import {
   Search,
   ShieldAlert,
 } from 'lucide-react';
+import { sanitizeDetectedEvidence } from '../shared/complianceEngine';
 import { INDIAN_CITY_PRESETS, presetToGeoLocation } from '../shared/geoPresets';
 import { ISSUE_TYPE_LABELS } from '../shared/monitoringEngine';
 import {
@@ -74,7 +75,7 @@ export function buildComplaintPrefillFromAnalysis(analysis: AnalysisRecord): Com
   }
 
   const failedSummaries = failedRules
-    .map((r) => `${r.ruleId} (${r.title}): ${r.detected}`)
+    .map((r) => `${r.ruleId} (${r.title}): ${sanitizeDetectedEvidence(r.detected)}`)
     .slice(0, 3)
     .join('; ');
 
@@ -628,7 +629,7 @@ export function ComplaintsView({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <div>
                 <label
                   htmlFor="cmp-category"

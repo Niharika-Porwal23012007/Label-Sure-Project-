@@ -28,7 +28,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { getStoredSession, REAL_IDENTITIES } from '../shared/authTypes';
-import { aggregateOverallStatus } from '../shared/complianceEngine';
+import { aggregateOverallStatus, sanitizeDetectedEvidence } from '../shared/complianceEngine';
 import {
   getEnrichedAnalysisInsights,
   inferStatutoryFramework,
@@ -1018,7 +1018,7 @@ export function InspectionReportView({
                           <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400 truncate">
                             Detected:{' '}
                             <span className="font-bold text-slate-900 dark:text-slate-200">
-                              {res.detected}
+                              {sanitizeDetectedEvidence(res.detected)}
                             </span>
                           </p>
                         </div>
@@ -1301,7 +1301,7 @@ export function InspectionReportView({
                           <StatusBadge status={eff} compact />
                         </div>
                         <p className="text-xs text-slate-600 dark:text-slate-400">
-                          Citation: {rule.legalReference} · Issue: {rule.detected}
+                          Citation: {rule.legalReference} · Issue: {sanitizeDetectedEvidence(rule.detected)}
                         </p>
                         <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
                           Required Artwork Fix: {rule.correctiveSuggestion || rule.expected}

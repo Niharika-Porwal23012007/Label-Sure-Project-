@@ -8,6 +8,7 @@ import {
   parseDateDeclaration,
   parseMrpValue,
   parseNetQuantitySI,
+  sanitizeDetectedEvidence,
   selectApplicableRules,
   validateConfidence,
 } from './complianceEngine';
@@ -195,5 +196,16 @@ test('evaluateCompliance strips duplicate MFD/USE BY prefixes in date findings',
   assert.equal(dateRes.detected.includes('MFD: MFD:'), false);
   assert.equal(dateRes.detected.includes('USE BY: Best Before:'), false);
   assert.ok(dateRes.detected.includes('MFD: 01/05/2025'));
+});
+
+test('sanitizeDetectedEvidence removes duplicate MFD and USE BY prefixes from stored findings', () => {
+  assert.equal(
+    sanitizeDetectedEvidence('MFD: MFD: 01/05/2025 | USE BY: USE BY: 31/10/2025'),
+    'MFD: 01/05/2025 | USE BY: 31/10/2025'
+  );
+  assert.equal(
+    sanitizeDetectedEvidence('MFD: DATE OF PKG / MFD: 15/06/2025 | USE BY: BEST BEFORE / USE BY: 14/12/2026'),
+    'MFD: 15/06/2025 | USE BY: 14/12/2026'
+  );
 });
 

@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { aggregateOverallStatus } from '../shared/complianceEngine';
+import { aggregateOverallStatus, sanitizeDetectedEvidence } from '../shared/complianceEngine';
 import { getEnrichedAnalysisInsights } from '../shared/productIntelligence';
 import { CATEGORY_LABELS } from '../shared/rules';
 import type { AnalysisRecord, EnforcementActionRecord } from '../shared/types';
@@ -129,7 +129,7 @@ export function downloadCompliancePdf(analysis: AnalysisRecord): void {
       { maxWidth: maxWidth - 16 }
     );
     doc.setTextColor(15, 23, 42);
-    doc.text(`Detected: ${r.detected}`, margin + 8, y + 40, { maxWidth: maxWidth - 16 });
+    doc.text(`Detected: ${sanitizeDetectedEvidence(r.detected)}`, margin + 8, y + 40, { maxWidth: maxWidth - 16 });
     doc.setTextColor(51, 65, 85);
     doc.text(`Rationale: ${r.rationale}`, margin + 8, y + 53, { maxWidth: maxWidth - 16 });
     if (r.correctiveSuggestion && effectiveStatus !== 'PASS') {
